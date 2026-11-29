@@ -1,10 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>jay-withers/renovate"],
+  "extends": [
+    "github>jay-withers/renovate"
+  ],
   "autoApprove": true,
-  "regexManagers": [
+  "customManagers": [
     {
-      "fileMatch": ["(^|/)\\.tflint\\.hcl$"],
+      "customType": "regex",
+      "fileMatch": [
+        "(^|/)\\.tflint\\.hcl$"
+      ],
       "matchStrings": [
         "plugin \"azurerm\" \\{[^}]*version\\s*=\\s*\"(?<currentValue>[^\"]+)\"[^}]*source\\s*=\\s*\"github\\.com/(?<depName>[^\"]+)\""
       ],
