@@ -33,7 +33,7 @@ jobs:
       id-token: write # provenance and SBOM attestations
       attestations: write
       security-events: write # Trivy findings to code scanning
-    uses: jay-withers/workflows/.github/workflows/docker.yml@93bff29fb7e15a3669a1f120ab0c3a2940a413d6 # v1.34.0
+    uses: jay-withers/workflows/.github/workflows/docker.yml@0aed9425776b2615b4c1b0ca17084d412752d331 # v1.40.1
     with:
       images: |
         [{"name": "sectest", "context": "."}]
@@ -57,7 +57,7 @@ jobs:
       id-token: write
       contents: read
       issues: write # the deploy-failed issue
-    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@93bff29fb7e15a3669a1f120ab0c3a2940a413d6 # v1.34.0
+    uses: jay-withers/workflows/.github/workflows/container-apps-deploy.yml@0aed9425776b2615b4c1b0ca17084d412752d331 # v1.40.1
     with:
       version: ${{ inputs.version }}
       verify-images: ghcr.io/${{ github.repository }}/sectest
