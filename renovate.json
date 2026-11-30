@@ -15,5 +15,14 @@
       ],
       "datasourceTemplate": "github-releases"
     }
+  ],
+  "packageRules": [
+    {
+      "description": "Hold TypeScript inside typescript-eslint's peer range (8.74.0: >=4.8.4 <6.1.0). A TypeScript past it can't resolve the lockfile. Raise this when a typescript-eslint release widens the range; see CLAUDE.md.",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<6.1.0"
+    }
   ]
 }

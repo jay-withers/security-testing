@@ -172,3 +172,9 @@ asserts a mock; test the behaviour.
 - **No build step.** Node runs the `.ts` files directly, so the image ships
   `src/` as written, with nothing compiled to diverge from what was tested.
   Revisit if a dependency needs syntax type stripping can't erase.
+- **TypeScript is held below 6.1** (2026-11-30, `renovate.json`).
+  typescript-eslint 8.74.0 accepts `typescript >=4.8.4 <6.1.0`, so
+  TypeScript 7 (#110) couldn't resolve the lockfile. Raise
+  `allowedVersions` when a typescript-eslint release widens its peer range
+  (`npm view typescript-eslint peerDependencies`), in the same PR as that
+  bump.
