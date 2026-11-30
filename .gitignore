@@ -41,3 +41,6 @@ override.tf.json
 # Node
 node_modules/
 coverage/
+
+# Local settings, copied from .env.example. Never committed.
+.env

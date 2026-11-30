@@ -129,6 +129,9 @@ make test      # vitest (no Azure, no ZAP)
 make typecheck # tsc, as CI runs it
 make lint      # every pre-commit hook (hadolint, tflint/checkov per env, …)
 make lint-node # ESLint and Prettier, as ci-node runs them
+make run       # one scan here with .env (.env.example): needs az login and ZAP on PATH
+make run ARGS=selfcheck  # check that setup instead of scanning
+make url       # says there's none: it's jobs with no ingress
 make validate  # terraform init -backend=false + validate (no credentials)
 make plan      # needs Azure credentials and the platform applied
 make deploy IMAGE_TAG=vX.Y.Z
