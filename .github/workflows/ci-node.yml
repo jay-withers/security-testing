@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   test:
-    uses: jay-withers/workflows/.github/workflows/node.yml@5d343e509d10133cf6358b2da80df75f2a2c073a # v1.36.0
+    uses: jay-withers/workflows/.github/workflows/node.yml@0aed9425776b2615b4c1b0ca17084d412752d331 # v1.40.1
     with:
       coverage: true
       # Both floors fail the check: the total, so the scanner can't slip, and

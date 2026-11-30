@@ -63,7 +63,7 @@ jobs:
       contents: read
       security-events: write # Trivy findings to code scanning
       issues: write # build-failed issue, outside pull requests
-    uses: jay-withers/workflows/.github/workflows/docker.yml@5d343e509d10133cf6358b2da80df75f2a2c073a # v1.36.0
+    uses: jay-withers/workflows/.github/workflows/docker.yml@0aed9425776b2615b4c1b0ca17084d412752d331 # v1.40.1
     with:
       images: |
         [{"name": "sectest", "context": ".", "node": "node"}]
