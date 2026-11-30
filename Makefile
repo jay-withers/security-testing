@@ -16,7 +16,7 @@ PROFILE ?= passive
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lint lint-node test typecheck build push deploy deployed-tag smoke scan logs reports secrets init fmt validate plan apply
+.PHONY: help install lint lint-node test typecheck run url build push deploy deployed-tag smoke scan logs reports secrets init fmt validate plan apply
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -43,6 +43,17 @@ lint: ## Run every pre-commit hook against every file
 
 # `--platform linux/amd64` is not optional: Container Apps runs amd64 only, and
 # the ZAP base image is amd64-only too.
+# One scan, here, exactly as a scheduled run does it: node runs src/main.ts
+# with .env loaded when there is one (see .env.example). It reaches real Azure
+# through `az login`, and needs ZAP's scripts on PATH, which only the image
+# ships, so most local work is `make test`. ARGS=selfcheck checks the setup
+# instead of scanning.
+run: ## Run the scanner once locally with .env (needs az login and ZAP; ARGS=selfcheck to check the setup)
+	node --env-file-if-exists=.env src/main.ts $(ARGS)
+
+url: ## Print the app's URL (it has none: it's a pair of scheduled jobs)
+	@echo "security-testing has no URL: it runs as Container Apps jobs with no ingress. make reports lists its output."
+
 build: ## Build the image for linux/amd64 (set IMAGE_TAG, defaults to the git SHA)
 	docker buildx build --platform linux/amd64 --load \
 		-t $(IMAGE_REGISTRY)/sectest:$(IMAGE_TAG) .
