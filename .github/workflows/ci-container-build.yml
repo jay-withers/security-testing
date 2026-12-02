@@ -45,7 +45,7 @@ jobs:
               - 'Dockerfile'
               # What goes into the build context.
               - '.dockerignore'
-              # The accepted-risk list: changing it has to re-run the scan it changes.
+              # The accepted-risk list (none today): changing it has to re-run the scan it changes.
               - '.trivyignore'
               - 'mise.toml'
               - '.github/workflows/ci-container-build.yml'

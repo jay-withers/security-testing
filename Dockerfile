@@ -44,8 +44,8 @@ ENV PYTHONUNBUFFERED=1 \
 # fixable HIGH/CRITICAL findings and the ZAP image ships them between its own
 # releases:
 #
-# - apt-get upgrade: Debian bookworm packages with published fixes (firefox-esr,
-#   jq, libexpat1, libbrotli1, linux-libc-dev were the first).
+# - apt-get upgrade, last: Debian bookworm packages with published fixes
+#   (firefox-esr, jq, libexpat1, libbrotli1 were the first).
 # - /zap/webswing goes: it is ZAP's in-browser desktop GUI and carries its own
 #   Jetty (CVEs in jetty-http/-server/-security). The packaged headless scans
 #   (zap-baseline.py, zap-full-scan.py) never start it.
@@ -61,6 +61,15 @@ ENV PYTHONUNBUFFERED=1 \
 #   and nothing at runtime installs anything. The image carries Debian's
 #   python3-pip and a newer pip in /usr/local, so both go: apt for the one,
 #   then pip uninstall until no pip answers.
+# - The C toolchain and the ffmpeg libraries go, after pip (an upgrade may
+#   build a wheel) and before the upgrade (no point patching them first).
+#   Nothing here compiles at runtime, and firefox-esr only recommends ffmpeg,
+#   for media playback; it stays, as ZAP's DOM XSS rule and AJAX spider drive
+#   it. They were ~2,300 of the image's Trivy findings, almost none ever
+#   fixable on bookworm: linux-libc-dev's kernel CVEs, binutils, libavcodec.
+#   --auto-remove takes their now-unused dependencies too, so a smoke check
+#   then proves node, firefox, Java, the scan wrappers and their Python client
+#   still load.
 # - tini, as PID 1. The ZAP wrapper exits leaving its JVM behind, which is
 #   re-parented to PID 1. The Python scanner reaped it there with os.waitpid;
 #   Node only reaps its own children, so with node as PID 1 the dead JVM would
@@ -76,10 +85,12 @@ USER 0
 # layer re-run once a day; without it the upgrade was reused from whenever the
 # layer was first cached, and fixes published since never got in.
 ARG OS_PATCH_DATE
+# Node is copied in before the layer so its smoke check can run it: the binary
+# needs libatomic1, which the purge's --auto-remove would otherwise take.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 # hadolint ignore=DL3008,DL3013
 RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends tini \
+    && apt-get install -y --no-install-recommends tini libatomic1 \
     && rm -rf /zap/webswing \
     && site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
     && python3 -m pip list --path "$site" --format=freeze --exclude pip \
@@ -94,11 +105,21 @@ RUN apt-get update \
     && while python3 -m pip --version >/dev/null 2>&1; do \
          python3 -m pip uninstall -y --break-system-packages pip || exit 1; \
        done \
+    && apt-get purge -y --auto-remove \
+         build-essential gcc g++ gcc-12 g++-12 make automake dpkg-dev \
+         libc6-dev linux-libc-dev binutils \
+         libavcodec59 libavutil57 libswresample4 \
+    && apt-get upgrade -y --no-install-recommends \
+    && node --version >/dev/null \
+    && firefox-esr --version >/dev/null \
+    && java -version 2>/dev/null \
+    && python3 -c 'import zapv2, requests' \
+    && /zap/zap-baseline.py -h >/dev/null \
+    && /zap/zap-api-scan.py -h >/dev/null \
+    && /zap/zap-full-scan.py -h >/dev/null \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /zap/wrk \
     && chown 1000:1000 /zap/wrk
-
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 # Root-owned and read-only to the scanner: it writes nothing but reports, and
 # those go to /zap/wrk. package.json is what makes the .ts files ES modules.

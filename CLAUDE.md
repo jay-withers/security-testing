@@ -172,6 +172,12 @@ asserts a mock; test the behaviour.
   `SCAN_TARGET_TIMEOUT` is capped at 2147483 seconds, because Node's
   `setTimeout` clamps anything longer to 1ms and would time every scan out at
   once.
+- **The image has no C toolchain and no ffmpeg.** The Dockerfile purges
+  build-essential, gcc, binutils, linux-libc-dev and the ffmpeg libraries
+  (libavcodec, libavutil, libswresample) from ZAP's image: ~2,300 Trivy
+  findings, almost none ever fixable. firefox-esr stays, though it carries
+  CVEs of its own: ZAP's DOM XSS active rule (40026) and AJAX spider drive
+  it, and it only recommends ffmpeg, for media playback it never does here.
 - **No build step.** Node runs the `.ts` files directly, so the image ships
   `src/` as written, with nothing compiled to diverge from what was tested.
   Revisit if a dependency needs syntax type stripping can't erase.
