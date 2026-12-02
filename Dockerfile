@@ -68,7 +68,8 @@ ENV PYTHONUNBUFFERED=1 \
 #   it. They were ~2,300 of the image's Trivy findings, almost none ever
 #   fixable on bookworm: linux-libc-dev's kernel CVEs, binutils, libavcodec.
 #   --auto-remove takes their now-unused dependencies too, so a smoke check
-#   then proves node, the scan wrappers and their Python client still load.
+#   then proves node, firefox, Java, the scan wrappers and their Python client
+#   still load.
 # - tini, as PID 1. The ZAP wrapper exits leaving its JVM behind, which is
 #   re-parented to PID 1. The Python scanner reaped it there with os.waitpid;
 #   Node only reaps its own children, so with node as PID 1 the dead JVM would
@@ -110,6 +111,8 @@ RUN apt-get update \
          libavcodec59 libavutil57 libswresample4 \
     && apt-get upgrade -y --no-install-recommends \
     && node --version >/dev/null \
+    && firefox-esr --version >/dev/null \
+    && java -version 2>/dev/null \
     && python3 -c 'import zapv2, requests' \
     && /zap/zap-baseline.py -h >/dev/null \
     && /zap/zap-api-scan.py -h >/dev/null \
