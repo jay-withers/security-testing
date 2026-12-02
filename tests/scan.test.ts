@@ -154,6 +154,18 @@ describe("buildCommand", () => {
     }
   });
 
+  it("never asks for the AJAX spider, since the image has no browser", () => {
+    // The Dockerfile purges firefox-esr; -j would need it.
+    for (const [profile, tags] of [
+      ["passive", {}],
+      ["passive", { "security-scan-openapi": "/openapi.json" }],
+      ["active", {}],
+      ["active", { "security-scan-openapi": "/openapi.json" }],
+    ] as const) {
+      expect(scan.buildCommand(only([row("app", undefined, tags)], profile), 5)).not.toContain("-j");
+    }
+  });
+
   it("sends the identifying User-Agent on every scan", () => {
     for (const [profile, tags] of [
       ["passive", {}],

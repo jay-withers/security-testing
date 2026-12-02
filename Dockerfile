@@ -61,6 +61,13 @@ ENV PYTHONUNBUFFERED=1 \
 #   and nothing at runtime installs anything. The image carries Debian's
 #   python3-pip and a newer pip in /usr/local, so both go: apt for the one,
 #   then pip uninstall until no pip answers.
+# - The C toolchain and firefox-esr go, after pip (an upgrade may build a
+#   wheel). Nothing here compiles at runtime, and firefox only drives ZAP's
+#   AJAX spider (`-j`), which buildCommand never asks for (a test pins that).
+#   They were ~2,300 of the image's Trivy findings, almost none ever fixable
+#   on bookworm: linux-libc-dev's kernel CVEs, binutils, and the ffmpeg
+#   libraries (libavcodec, libavutil, libswresample) that only firefox pulls
+#   in. --auto-remove takes their now-unused dependencies too.
 # - tini, as PID 1. The ZAP wrapper exits leaving its JVM behind, which is
 #   re-parented to PID 1. The Python scanner reaped it there with os.waitpid;
 #   Node only reaps its own children, so with node as PID 1 the dead JVM would
@@ -94,6 +101,9 @@ RUN apt-get update \
     && while python3 -m pip --version >/dev/null 2>&1; do \
          python3 -m pip uninstall -y --break-system-packages pip || exit 1; \
        done \
+    && apt-get purge -y --auto-remove \
+         build-essential gcc g++ gcc-12 g++-12 make automake dpkg-dev \
+         libc6-dev linux-libc-dev binutils firefox-esr \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /zap/wrk \
     && chown 1000:1000 /zap/wrk
