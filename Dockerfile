@@ -11,14 +11,14 @@
 # Node should be the release mise.toml pins, which local runs and ci-node test
 # on (ci-container-build checks the majors match). Renovate moves node-app and
 # node-app-builder together, in one PR, at any time.
-FROM ghcr.io/jay-withers/dev-containers/node-app:v0.25.38@sha256:f344f5187bd4d3ab766d0547184c47d96a71546309f148eb31d7e384f46b1695 AS node
+FROM ghcr.io/jay-withers/dev-containers/node-app:v0.25.39@sha256:27bf82cccda8be4ed42f0d7206ed8a040e25c88804038965470dc08c9f8d3f91 AS node
 
 # Production dependencies only, installed by node-app-builder (node-app plus
 # that Node release's npm), at node-app's version. --omit=dev overrides the
 # builder's NODE_ENV=development. --ignore-scripts, as in CI: none of them
 # needs an install script, and none gets to run one. npm ci fails rather than
 # resolving anything package-lock.json doesn't record.
-FROM ghcr.io/jay-withers/dev-containers/node-app-builder:v0.25.38@sha256:9c5b6678fa7669736588a4a3db511f7d9fd273c80adb981fb86d18e41905f5c0 AS builder
+FROM ghcr.io/jay-withers/dev-containers/node-app-builder:v0.25.39@sha256:caa1c6642b19ac30e5373564b94fbd955042dd1480367da7f7ad58e848b83454 AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
