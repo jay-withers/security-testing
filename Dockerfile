@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.npm \
 # scans (zap-baseline.py and friends) are thin Python wrappers around a JVM
 # daemon, and reproducing their Java, add-ons and scripts layout ourselves would
 # be a second ZAP install to keep current. Renovate bumps this digest.
-FROM zaproxy/zap-stable:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af AS runtime
+FROM zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c AS runtime
 
 # Connects the pushed package to this repository, which is what gives a
 # workflow's GITHUB_TOKEN write access to it.
