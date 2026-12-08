@@ -14,14 +14,11 @@
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | ~> 5.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
-| Name | Source | Version |
-| ---- | ------ | ------- |
-| <a name="module_naming"></a> [naming](#module\_naming) | Azure/naming/azurerm | ~> 0.4 |
-| <a name="module_naming_scanner"></a> [naming\_scanner](#module\_naming\_scanner) | Azure/naming/azurerm | ~> 0.4 |
-| <a name="module_naming_scanner_active"></a> [naming\_scanner\_active](#module\_naming\_scanner\_active) | Azure/naming/azurerm | ~> 0.4 |
+No modules.
 
 ## Resources
 
@@ -39,6 +36,8 @@
 | [azurerm_storage_container.reports](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_container) | resource |
 | [azurerm_storage_management_policy.reports](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_management_policy) | resource |
 | [azurerm_user_assigned_identity.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) | resource |
+| [random_string.name_unique](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
+| [random_string.name_unique_first_letter](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 | [azurerm_client_config.current](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/client_config) | data source |
 | [azurerm_container_app_environment.platform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/container_app_environment) | data source |
 | [azurerm_log_analytics_workspace.platform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/log_analytics_workspace) | data source |
@@ -60,7 +59,7 @@
 | <a name="input_platform_environment_name"></a> [platform\_environment\_name](#input\_platform\_environment\_name) | Name of the shared Container Apps environment the scanner job runs on. | `string` | `"cae-platform-dev"` | no |
 | <a name="input_platform_log_analytics_workspace_name"></a> [platform\_log\_analytics\_workspace\_name](#input\_platform\_log\_analytics\_workspace\_name) | Name of the shared Log Analytics workspace the environment logs to. The findings alert queries it. | `string` | `"log-platform-dev"` | no |
 | <a name="input_platform_resource_group_name"></a> [platform\_resource\_group\_name](#input\_platform\_resource\_group\_name) | Resource group holding the shared Container Apps environment, Log Analytics workspace and action group. | `string` | `"rg-platform-dev"` | no |
-| <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Short name for this project, used by the naming module for every resource. | `string` | `"sectest"` | no |
+| <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Short name for this project, used in every resource name (locals.naming.tf). | `string` | `"sectest"` | no |
 | <a name="input_report_reader_object_ids"></a> [report\_reader\_object\_ids](#input\_report\_reader\_object\_ids) | Extra Entra object IDs granted Storage Blob Data Reader on the reports container. `administrator_object_id` is always included, so this is only for a second person or a second machine. | `list(string)` | `[]` | no |
 | <a name="input_report_retention_days"></a> [report\_retention\_days](#input\_report\_retention\_days) | Days scan reports are kept before the lifecycle policy deletes them. | `number` | `90` | no |
 | <a name="input_scan_fail_on"></a> [scan\_fail\_on](#input\_scan\_fail\_on) | Lowest ZAP alert risk that raises the findings alert: `Low`, `Medium` or `High`. Findings never fail the job itself — see main.alerts.tf. | `string` | `"High"` | no |

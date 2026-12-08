@@ -19,9 +19,9 @@ resource "azurerm_key_vault" "this" {
   #   private endpoint (a standing monthly cost, and the shared environment has
   #   no VNet) or a static egress IP a Consumption job does not have.
   # checkov:skip=CKV2_AZURE_32: no private endpoint, as above.
-  # `.name_unique`: vault names are global across every Azure tenant, and
-  # finances' first apply collided on the plain `.name`.
-  name                = module.naming.key_vault.name_unique
+  # Carries the random part (locals.naming.tf): vault names are global across
+  # every Azure tenant, and finances' first apply collided without it.
+  name                = local.names.key_vault
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
   tenant_id           = data.azurerm_client_config.current.tenant_id
