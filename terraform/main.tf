@@ -6,36 +6,35 @@
 #
 # Everything this project owns is in its own resource group with its own
 # identity and storage, so the reports — which describe exactly where every
-# app is weak — are readable by nothing else on the platform.
-module "naming" {
-  # checkov:skip=CKV_TF_1: Terraform Registry module pinned by semver
-  # (version below), not a git source — there's no commit hash to pin.
-  source  = "Azure/naming/azurerm"
-  version = "~> 0.4"
-  suffix  = [var.project_name, var.environment]
+# app is weak — are readable by nothing else on the platform. Names are in
+# locals.naming.tf.
+
+# The random part of the Key Vault and storage account names
+# (locals.naming.tf), with the arguments the archived Azure/naming module gave
+# them. Generated on the first apply and fixed in state: a new value would
+# rename, and so replace, both.
+resource "random_string" "name_unique" {
+  length  = 60
+  special = false
+  upper   = false
+  numeric = true
 }
 
-# One instance per scanner job, suffixed with its workload. The platform's
-# workload-crashed alert splits on JobName_s, so a job's name has to carry which
-# workload it is: caj-<project>-<env>-<workload>.
-#
-# `caj-sectest-dev-zap` (passive) is 19 and `caj-sectest-dev-zapfull` (active)
-# 23 of the 32 characters container apps allow — 31 at the longest
-# project_name. The naming module truncates silently rather than failing, so
-# check with `terraform console` before renaming any part. `zap` is kept for
-# the passive job because renaming it would replace the existing job.
-module "naming_scanner" {
-  # checkov:skip=CKV_TF_1: Terraform Registry module pinned by semver, as above.
-  source  = "Azure/naming/azurerm"
-  version = "~> 0.4"
-  suffix  = [var.project_name, var.environment, "zap"]
+resource "random_string" "name_unique_first_letter" {
+  length  = 1
+  special = false
+  upper   = false
+  numeric = false
 }
 
-module "naming_scanner_active" {
-  # checkov:skip=CKV_TF_1: Terraform Registry module pinned by semver, as above.
-  source  = "Azure/naming/azurerm"
-  version = "~> 0.4"
-  suffix  = [var.project_name, var.environment, "zapfull"]
+moved {
+  from = module.naming.random_string.main
+  to   = random_string.name_unique
+}
+
+moved {
+  from = module.naming.random_string.first_letter
+  to   = random_string.name_unique_first_letter
 }
 
 # The resource group is github-repos' (`create_resource_groups`), which

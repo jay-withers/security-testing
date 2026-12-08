@@ -18,9 +18,9 @@ resource "azurerm_storage_account" "reports" {
   #   key, rotation and an identity grant on it, for regenerable reports.
   # checkov:skip=CKV2_AZURE_33: no private endpoint, as above.
   # checkov:skip=CKV2_AZURE_47: public access as above.
-  # `.name_unique`, not `.name`: storage account names are globally unique
-  # across every Azure tenant, not just this subscription.
-  name                = module.naming.storage_account.name_unique
+  # Carries the random part (locals.naming.tf): storage account names are
+  # globally unique across every Azure tenant, not just this subscription.
+  name                = local.names.storage_account
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
 

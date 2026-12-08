@@ -1,12 +1,12 @@
 variable "project_name" {
-  description = "Short name for this project, used by the naming module for every resource."
+  description = "Short name for this project, used in every resource name (locals.naming.tf)."
   type        = string
   default     = "sectest"
 
   validation {
     # Lowercase only (container apps reject uppercase), and short enough that
     # `caj-<project>-<env>-zap` fits the 32 characters container apps allow —
-    # the naming module truncates silently rather than failing. At `sectest`
+    # locals.naming.tf truncates silently rather than failing. At `sectest`
     # that job name is 19 of 32.
     condition     = can(regex("^[a-z][a-z0-9]{1,14}$", var.project_name))
     error_message = "project_name must be 2-15 lowercase alphanumerics starting with a letter."

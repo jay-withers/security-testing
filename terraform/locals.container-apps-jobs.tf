@@ -43,13 +43,13 @@ locals {
   # per-target one stops a single slow app eating the whole run.
   scan_profiles = {
     passive = {
-      job_name       = module.naming_scanner.container_app_job.name
+      job_name       = local.names.container_app_job_zap
       cron           = var.passive_scan_cron_expression
       timeout        = var.passive_scan_timeout_seconds
       target_timeout = 1800
     }
     active = {
-      job_name       = module.naming_scanner_active.container_app_job.name
+      job_name       = local.names.container_app_job_zapfull
       cron           = null
       timeout        = var.active_scan_timeout_seconds
       target_timeout = 3600
