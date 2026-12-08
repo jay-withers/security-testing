@@ -75,8 +75,9 @@ syntax (`erasableSyntaxOnly` enforces it) and import the `.ts` file.
   `log-platform-dev`, `mag-platform-dev`). The resource group is
   github-repos' (`create_resource_groups`), read here by data source; it sits
   in the environment's region, because a job must.
-- Job names come from `module.naming_scanner` (`caj-<project>-<env>-zap`,
-  passive) and `module.naming_scanner_active` (`…-zapfull`, active). They're
+- Job names come from `local.names` in `terraform/locals.naming.tf`:
+  `container_app_job_zap` (`caj-<project>-<env>-zap`, passive) and
+  `container_app_job_zapfull` (`…-zapfull`, active). The jobs are
   `for_each` over `local.scan_profiles`, and a `moved` block keeps the
   original single job as `["passive"]`. Names carry the workload because the
   platform's workload-crashed alert

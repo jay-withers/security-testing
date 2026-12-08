@@ -294,7 +294,8 @@ tests/                     # vitest (*.test.ts); fixtures/ holds the digest's go
 tsconfig.json  eslint.config.js  vitest.config.ts  .prettierrc.json
 terraform/
   data.tf                  # the shared platform, resolved by name
-  main.tf                  # naming + resource group
+  locals.naming.tf         # every resource name (the archived Azure/naming module's formula)
+  main.tf                  # the names' random suffix + resource group
   main.container-apps-jobs.tf  # the scheduled scanner job
   main.identity.tf         # identity + Reader on target subscriptions
   main.storage.tf          # reports storage, lifecycle, RBAC
