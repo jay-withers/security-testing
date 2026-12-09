@@ -1,36 +1,10 @@
 /**
- * The digest: a run's results and what changed since the previous run, by email.
+ * A finding is an app plus a ZAP rule plus a risk, and each profile is compared
+ * only with runs of the same profile. Each app is compared with its own last
+ * completed scan: an app that errored this run keeps its last findings as open.
  *
- * Sent at the end of every run. A passive run's weekly schedule gives a
- * weekly digest, and a `make scan` after a fix emails what that fix changed.
- * An active run is started by hand, so its email is how its result arrives: it
- * lists every open finding as well as the changes, and the findings alert
- * ignores active runs. **Each profile is compared only with runs of the same
- * profile**, because attack results don't compare with a passive baseline.
- *
- * **A finding is an app plus a ZAP rule plus a risk**, keyed on ZAP's
- * `alertRef` (falling back to `pluginid`), so one rule raising five instances
- * is one finding, and a rule whose risk changes reads as one resolved and one
- * new. Informational alerts are left out entirely; they are ZAP noting
- * things, not problems. **A finding `accepted.ts` accepts is set aside** as
- * each run is read, in this run and every earlier one alike, so it is never
- * open, new or resolved; the digest lists it under "Accepted" with its reason
- * instead.
- *
- * **Each app is compared with its own last completed scan**, which is usually
- * the previous run but not always: a scan that failed last week would
- * otherwise leave this week's result with nothing to compare against. An app
- * that errored *this* run has not been fixed, so its last known findings are
- * carried into the open counts, marked as such, and none of them read as
- * resolved. An app with no completed scan in the runs looked at is a first
- * scan rather than a flood of "new". An app that has gone from the scan
- * entirely (deleted, or its ingress removed) is named, and its findings are
- * dropped rather than resolved.
- *
- * **The digest never fails the run.** The scan's outcome is already decided
- * and logged by the time this runs. A broken digest logs `digest` with
- * `status: failed` and the job still exits on the scan's own result, so the
- * platform's workload-crashed alert keeps meaning "the scanner is broken".
+ * The digest never fails the run, so the workload-crashed alert keeps meaning
+ * "the scanner is broken".
  */
 
 import { ACCEPTED, accepted, type Accepted } from "./accepted.ts";
@@ -40,9 +14,7 @@ import { RISK_NAMES, alertsOf, log, riskcode, type Container, type ZapReport } f
 export const REPORTED_RISKS = ["High", "Medium", "Low"] as const;
 export type ReportedRisk = (typeof REPORTED_RISKS)[number];
 export const PROFILES = ["passive", "active"] as const;
-// How many earlier runs to read looking for each app's last completed scan.
-// Eight weekly runs is two months; an app failing longer than that is a
-// problem the failed-scans section already shouts about.
+// Eight weekly runs is two months; the failed-scans section covers anything longer.
 export const MAX_LOOKBACK = 8;
 
 export interface Finding {
@@ -54,12 +26,10 @@ export interface Finding {
   readonly name: string;
 }
 
-/** What makes two findings the same one: app, rule and risk, not the display names. */
 export function findingKey(f: Finding): string {
   return JSON.stringify([f.app_id, f.rule, f.risk]);
 }
 
-/** A set of findings by identity. The first one added under a key is kept. */
 export class Findings implements Iterable<Finding> {
   readonly #byKey = new Map<string, Finding>();
 
@@ -80,7 +50,6 @@ export class Findings implements Iterable<Finding> {
     return this.#byKey.size;
   }
 
-  /** The findings here that `other` does not have. */
   minus(other: Findings): Finding[] {
     return [...this].filter((f) => !other.has(f));
   }
@@ -96,9 +65,7 @@ export type AcceptedFindings = Map<string, [Finding, Accepted]>;
 export interface Run {
   prefix: string;
   started: string;
-  /** Apps whose scan completed, by resource id, with what it found. */
   findings: Map<string, Findings>;
-  /** Every app the run attempted, completed or not, by resource id. */
   names: Map<string, string>;
   errored: [name: string, error: string][];
   skipped: [name: string, reason: string][];
@@ -124,7 +91,6 @@ function compareLists(a: readonly string[], b: readonly string[]): number {
   return a.length - b.length;
 }
 
-/** Risk first (High down), then app, then the finding's name. */
 export function order(a: Finding, b: Finding): number {
   return (
     REPORTED_RISKS.indexOf(a.risk) - REPORTED_RISKS.indexOf(b.risk) ||
@@ -139,16 +105,12 @@ function sortedText(items: Iterable<string>): string[] {
 
 export interface DigestFields {
   current: Run;
-  /** The run immediately before this one, for the headline comparison. */
   previous: Run | null;
   newFindings: Finding[];
   resolved: Finding[];
   firstScans: string[];
-  /** Per app, the run its comparison was made against, when there was one. */
   baseline: Map<string, Run>;
-  /** Apps that errored this run, with their last completed scan's findings. */
   carried: Map<string, Findings>;
-  /** And those scans' accepted findings, so they stay listed as accepted. */
   carriedAccepted: AcceptedFindings;
   noLongerScanned: string[];
 }
@@ -214,13 +176,7 @@ export class Digest implements DigestFields {
     return [...ids].sort((a, b) => compareText(name(a), name(b)));
   }
 
-  /**
-   * Each accepted finding: its entry, its name and the apps raising it.
-   *
-   * By entry, so each reason names only the apps it covers. An app whose scan
-   * failed this run keeps its last scan's accepted findings here, as its open
-   * ones are carried into the counts.
-   */
+  /** By entry, so each reason names only the apps it covers. */
   acceptedRows(): [entry: Accepted, label: string, apps: string[]][] {
     const merged = new Map([...this.current.accepted, ...this.carriedAccepted]);
     const rows = new Map<string, [Accepted, string, Set<string>]>();
@@ -250,7 +206,6 @@ export class Digest implements DigestFields {
   }
 }
 
-/** The non-informational findings in a ZAP traditional-json report. */
 export function findingsFromReport(appId: string, app: string, report: ZapReport): Findings {
   const found = new Findings();
   for (const alert of alertsOf(report)) {
@@ -258,8 +213,7 @@ export function findingsFromReport(appId: string, app: string, report: ZapReport
     if (code === null) continue;
     const risk = RISK_NAMES[code] ?? "Informational";
     if (risk === "Informational") continue;
-    // Python's `str(a or b or c)`: the last value when none is truthy, and
-    // None (a missing key) reads as "None".
+    // Python's `str(a or b or c)`: a missing key reads as "None".
     const ref = alert.alertRef || alert.pluginid || alert.name;
     const rule = ref === undefined || ref === null ? "None" : String(ref);
     const name = String(alert.name || alert.alert || rule);
@@ -268,20 +222,13 @@ export function findingsFromReport(appId: string, app: string, report: ZapReport
   return found;
 }
 
-/**
- * The profile a run prefix (`YYYY-MM-DD/HHMMSSZ-<profile>`) belongs to.
- *
- * Passive when it names none, the profile every run had before active existed.
- */
+/** Passive when it names none, the profile every run had before active existed. */
 export function profileOf(prefix: string): string {
   const profile = prefix.slice(prefix.lastIndexOf("-") + 1);
   return (PROFILES as readonly string[]).includes(profile) ? profile : "passive";
 }
 
-/**
- * The latest run of `current`'s profile before it, from the container's blob
- * names. Run prefixes are `YYYY-MM-DD/HHMMSSZ-<profile>`, so they sort by time.
- */
+/** Run prefixes sort by time. */
 export function previousPrefix(blobNames: readonly string[], current: string): string | null {
   const suffix = `-${profileOf(current)}/summary.json`;
   const runs = sortedText(
@@ -291,7 +238,6 @@ export function previousPrefix(blobNames: readonly string[], current: string): s
   return earlier.at(-1) ?? null;
 }
 
-/** A summary.json, as the scanner writes it. */
 export interface Summary {
   started?: string;
   results?: {
@@ -303,13 +249,7 @@ export interface Summary {
   skipped?: { name?: string; reason?: string }[];
 }
 
-/**
- * A Run from a summary.json and the report.json of each completed target.
- *
- * `reports` maps a target's resource id to its parsed report; a completed
- * target with no report is treated as errored, since nothing can be said
- * about it. Findings `entries` accepts go to `accepted`, not `findings`.
- */
+/** A completed target with no report is treated as errored, since nothing can be said about it. */
 export function buildRun(
   prefix: string,
   summary: Summary,
@@ -348,7 +288,6 @@ export function buildRun(
   return run;
 }
 
-/** Compare `current` with `earlier` runs, newest first. */
 export function compare(current: Run, earlier: readonly Run[]): Digest {
   const added = new Findings();
   const resolved = new Findings();
@@ -416,7 +355,6 @@ function delta(now: number, before: number | null): string {
   return ` (${now > before ? "+" : "-"}${Math.abs(now - before)})`;
 }
 
-/** Each risk's cell: the open count, and its change when there is one to show. */
 function cells(d: Digest, appId: string): string[] {
   const now = d.openCounts(appId);
   const before = d.previousCounts(appId);
@@ -599,11 +537,7 @@ export async function loadRun(container: Container, prefix: string): Promise<Run
   return buildRun(prefix, summary, reports);
 }
 
-/**
- * Earlier runs of the same profile, newest first, until every app has a
- * baseline. Stops at MAX_LOOKBACK, or as soon as each app in `current` has a
- * completed scan somewhere in what has been read.
- */
+/** Stops at MAX_LOOKBACK, or as soon as each app has a completed scan in what has been read. */
 export async function earlierRuns(container: Container, current: Run): Promise<Run[]> {
   const names: string[] = [];
   for await (const blob of container.listBlobsFlat()) names.push(blob.name);
@@ -625,10 +559,7 @@ function describe(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
-/**
- * Compare this run with earlier ones of its profile and email the result.
- * Never throws; see the module comment.
- */
+/** Never throws. */
 export async function sendDigest(
   container: Container,
   runPrefix: string,

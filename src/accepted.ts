@@ -1,21 +1,8 @@
 /**
- * Findings accepted as risks, which the digest lists apart from what is open.
- *
- * A finding here is a decision, not a problem: it is never counted as open,
- * new or resolved, and the digest names it under "Accepted" with its reason,
- * so it stays visible without reading as news every week. Anything else a
- * rule raises at a different risk, or on an app the entry doesn't cover, is
- * still reported as usual.
- *
- * An entry needs a reason that points at where the decision is written down.
- * Remove the entry when the decision changes; the finding then reads as new
- * again, which is the point.
- *
- * `rule` is ZAP's `alertRef` (https://www.zaproxy.org/docs/alerts/) and `risk`
- * the risk it is accepted at. `app` is the container app's full name as the
- * scan names it (`ca-health-dev`, not `health`), or "*" for every app.
+ * Accepted risks: never open, new or resolved; the digest lists them apart with
+ * their reason. A reason must point at where the decision is written down.
+ * `app` is the full container app name (`ca-health-dev`), or "*".
  */
-
 export interface Accepted {
   readonly rule: string;
   readonly risk: string;
@@ -39,7 +26,6 @@ export const ACCEPTED: readonly Accepted[] = [
   },
 ];
 
-/** The entry accepting `rule` at `risk` on `app`, if there is one. */
 export function accepted(
   rule: string,
   risk: string,

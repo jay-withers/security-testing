@@ -1,27 +1,13 @@
 /**
- * `sectest selfcheck`: prove a scanner job's container could do a real run,
- * and do nothing.
- *
- * After every deploy, `make smoke` (workflows' smoke.sh) starts one run of
- * each scanner job with its args set to `selfcheck`. That run gets everything
- * a real one does (the image, the managed identity, the env and Key Vault
- * access) and checks what a scan needs before it starts: the configuration is
- * valid, the ZAP scripts are on PATH, Resource Graph answers the discovery
- * query, the report container is reachable, and the digest's secrets resolve.
- * It requests nothing from any app, attacks nothing, uploads nothing and sends
- * nothing.
- *
- * Exits 1 if any check fails, naming each failure but never a secret's value.
- * A failure fails the smoke test, which rolls the deploy back.
+ * `sectest selfcheck`: checks everything a scan needs and does nothing. The
+ * smoke test runs it after every deploy, and a failure rolls the deploy back.
  */
-
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
 import type { Secret } from "./mailer.ts";
 import { discoverTargets, readConfig, type ResourceGraph } from "./scan.ts";
 
-// What buildCommand can invoke.
 export const ZAP_SCRIPTS = ["zap-baseline.py", "zap-full-scan.py", "zap-api-scan.py"];
 
 /** The path an executable on PATH resolves to, as shutil.which finds it. */
@@ -42,7 +28,6 @@ export function which(name: string, path: string = process.env.PATH ?? ""): stri
 
 export interface SelfcheckServices {
   resourceGraph: () => ResourceGraph;
-  /** Resolves once the report container has answered a properties request. */
   reportContainer: (url: string) => Promise<unknown>;
   secret: Secret;
   which?: (name: string) => string | null;
@@ -83,8 +68,7 @@ export function checks(services: SelfcheckServices): Check[] {
     [
       "digest secrets",
       async () => {
-        // The same rule as mailer.send: no recipient skips the digest, but a
-        // recipient without an API key is a failed send.
+        // No recipient skips the digest, but a recipient without an API key is a failed send.
         if ((await services.secret("DIGEST-EMAIL-TO")) && !(await services.secret("RESEND-API-KEY"))) {
           throw new Error("DIGEST-EMAIL-TO is set but RESEND-API-KEY is not");
         }
@@ -93,7 +77,6 @@ export function checks(services: SelfcheckServices): Check[] {
   ];
 }
 
-/** Run every check, logging each outcome. Resolves the exit code. */
 export async function run(
   services: SelfcheckServices,
   write: (line: string) => void = console.log,

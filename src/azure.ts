@@ -1,11 +1,4 @@
-/**
- * The wiring: real Azure clients behind the seams the other modules take.
- *
- * Deliberately untested and left out of coverage (vitest.config.ts), as
- * the Python scanner's main() was: everything here only constructs SDK clients, and a
- * test of it could only assert mocks. Every decision they feed is tested
- * through the seams instead.
- */
+// Untested on purpose: it only constructs SDK clients, and the decisions they feed are tested through the seams.
 
 import { ResourceGraphClient } from "@azure/arm-resourcegraph";
 import { DefaultAzureCredential, type TokenCredential } from "@azure/identity";

@@ -1,6 +1,3 @@
-// The pure parts of scan.ts and the warm-up logic: no Azure and no ZAP.
-// Ported from the Python scanner's test_scan.py, case for case.
-
 import { describe, expect, it, vi } from "vitest";
 
 import * as scan from "../src/scan.ts";
@@ -400,8 +397,7 @@ describe("warmAhead", () => {
     for await (const [target, warming] of scan.warmAhead(abc(), warm)) {
       expect(await warming).toEqual([true, "HTTP 200"]);
       const next = ({ a: "b", b: "c" } as Record<string, string>)[target.name];
-      // The "scan" of this target only finishes once the next app's warm-up
-      // has begun, which it can only do if it was started concurrently.
+      // Only finishes once the next app's warm-up has begun, which proves it started concurrently.
       if (next) await started[next]?.opened;
       order.push(`scan ${target.name}`);
     }
@@ -452,8 +448,7 @@ describe("warmAhead", () => {
     const first = await walk.next();
     expect(first.value?.[0].name).toBe("a");
     await first.value?.[1];
-    // b's warm-up runs and finishes during a's turn; c's must not follow it
-    // until b is current. Anything queued early would start here.
+    // c's warm-up must not start until b is current.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(started).toEqual(["a", "b"]);
 
