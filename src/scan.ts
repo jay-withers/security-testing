@@ -1,51 +1,12 @@
 /**
- * DAST scanner for Azure Container Apps.
+ * DAST scanner: runs OWASP ZAP against every Container App with external ingress.
  *
- * Discovers Container Apps with external ingress via Azure Resource Graph,
- * runs an OWASP ZAP scan against each one, and uploads the reports to Blob
- * Storage.
+ * Exit status is 0 whenever every scan ran, even if it found something: a
+ * non-zero exit trips the platform's workload-crashed alert. Findings are
+ * reported as `scan_finished` lines with `over_threshold: true` instead.
  *
- * Two profiles run the same image, selected by SCAN_PROFILE:
- *
- *   passive   weekly. Every app; spider + passive rules only, nothing is
- *             attacked. Ends by emailing a digest of what changed (digest.ts).
- *   active    on demand only (no schedule). Every app that has not opted out;
- *             sends attack payloads. Ends by emailing its findings (digest.ts).
- *
- * Active scanning is **opt-out**. Per-app behaviour is controlled by tags on
- * the target Container App:
- *
- *   security-scan = "false"                  skip this app in both profiles
- *   security-scan-mode = "passive"           opt out of the active profile only
- *   security-scan-openapi = "/openapi.json"  scan the API in this spec instead of spidering
- *
- * zap-api-scan.py is active by default, so the passive profile passes it -S
- * (safe mode): an openapi tag never turns a passive run into an attack.
- *
- * Configuration comes from environment variables (set by the Terraform module):
- *
- *   TARGET_SUBSCRIPTION_IDS  comma-separated subscription IDs to discover apps in
- *   REPORT_CONTAINER_URL     blob container for reports, e.g. https://acct.blob.core.windows.net/reports
- *   SCAN_FAIL_ON             lowest risk flagged as over_threshold: Low|Medium|High (default High)
- *   SCAN_SPIDER_MINUTES      spider time cap per target (default 5)
- *   SCAN_TARGET_TIMEOUT      hard timeout per target in seconds (default 1800)
- *   SCAN_PROFILE             passive | active (default passive, the safe one)
- *   ENVIRONMENT              recorded in the run summary
- *   LOG_SOURCE               stamped on every log line; the findings alert filters on it
- *   KEY_VAULT_URI            vault holding RESEND-API-KEY and DIGEST-EMAIL-TO (see mailer.ts)
- *   DIGEST_EMAIL_FROM        sender of the digest, on a domain verified in Resend
- *   AZURE_CLIENT_ID          user-assigned managed identity (read by DefaultAzureCredential)
- *
- * Exit status is 0 whenever every scan ran, **even if it found something**. A
- * non-zero exit fails the job execution, which the shared platform's
- * workload-crashed alert reads as "this workload is broken". Findings are
- * reported as `scan_finished` lines with `over_threshold: true` instead. A
- * passive run's are alerted on by terraform/main.alerts.tf; an active run's
- * arrive by email.
- *
- * The run summary (summary.json) keeps the Python scanner's snake_case keys,
- * because the digest reads earlier runs' summaries, whichever scanner wrote
- * them.
+ * summary.json keeps the old Python scanner's snake_case keys, because the
+ * digest reads earlier runs' summaries.
  */
 
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
@@ -55,40 +16,25 @@ import { constants } from "node:os";
 
 export const ZAP_WORK_DIR = "/zap/wrk";
 
-/** Wait `ms` milliseconds, on the global timer (which tests can fake). */
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Sent on every request, so the scan is identifiable in ContainerAppHTTPLogs
-// and the platform's app-error alert can exclude it rather than fire on it.
+// So the platform's app-error alert can exclude the scan rather than fire on it.
 export const USER_AGENT =
   "sectest-dast-scanner (OWASP ZAP; +https://github.com/jay-withers/security-testing)";
 
-// Apps on the platform scale to zero, so the first request to one waits for a
-// replica to cold-start: longer than ZAP's default read timeout, which made
-// every cold app's scan fail with "Read timed out" and no report. warmUp()
-// wakes each app before ZAP starts; the longer ZAP timeout is the backstop for
-// an app that scales back down mid-scan.
+// Apps scale to zero, and a cold start outlasts ZAP's default read timeout.
 export const WARM_UP_DEADLINE_SECONDS = 180;
 export const WARM_UP_REQUEST_TIMEOUT_SECONDS = 60;
 export const WARM_UP_RETRY_SECONDS = 10;
-// What Envoy returns while no replica is ready yet; anything else (a 401, a
-// 404) means the app itself answered, so it is awake.
+// What Envoy returns while no replica is ready; anything else means the app answered.
 export const COLD_START_STATUSES = new Set([502, 503, 504]);
-// An app is woken one ahead of its scan (warmAhead). A warm-up older than this
-// by the time its scan starts is redone: the scan before it ran long (an
-// active scan can take an hour), and the app may have scaled back to zero
-// since. Well under the ~300s idle period after which Container Apps scales an
-// app to zero.
+// Well under the ~300s idle period after which Container Apps scales an app to zero.
 export const WARM_UP_STALE_SECONDS = 120;
 export const ZAP_READ_TIMEOUT_SECONDS = 120;
-// The packaged scans end by asking ZAP to shut down and exit without waiting
-// for the JVM. Until it has gone it holds the lock on ZAP's home directory,
-// and the next scan's ZAP refuses to start ("The home directory is already in
-// use"), so the wrapper waits 600s for it and fails with no report. After an
-// active scan the JVM takes long enough to exit that every other app failed.
-// runScan waits this long for the JVM to exit, then kills it.
+// ZAP's JVM outlives its wrapper and holds the home-directory lock, so the next scan
+// can't start. runScan waits this long for it, then kills it.
 export const ZAP_SHUTDOWN_GRACE_SECONDS = 120;
 export const ZAP_SHUTDOWN_POLL_SECONDS = 1.0;
 
@@ -109,7 +55,6 @@ export const TAG_MODE = "security-scan-mode";
 export const PROFILES = ["passive", "active"] as const;
 export type Profile = (typeof PROFILES)[number];
 
-/** Only the *full modes are active. */
 export type Mode = "baseline" | "full" | "api" | "api-full";
 
 // ZAP traditional-json riskcode values.
@@ -180,13 +125,11 @@ export function scanResult(
   };
 }
 
-/** One JSON line per event, so it can be queried in Log Analytics. */
 export function log(event: string, fields: Record<string, unknown> = {}): void {
   const source = process.env.LOG_SOURCE ?? "sectest";
   console.log(JSON.stringify({ source, event, ...fields }));
 }
 
-/** A Resource Graph row, as the discovery query projects it. */
 export interface Row {
   id?: string;
   name?: string;
@@ -208,10 +151,7 @@ const SCAN_MODES: Record<Profile, { plain: Mode; api: Mode }> = {
   active: { plain: "full", api: "api-full" },
 };
 
-/**
- * Turn Resource Graph rows into scan targets for a profile, applying the tag
- * filters. Returns the targets, and the skipped rows with why.
- */
+/** Returns the targets, and the skipped rows with why. */
 export function selectTargets(
   rows: readonly Row[],
   profile: string = "passive",
@@ -260,7 +200,6 @@ export function selectTargets(
   return { targets, skipped };
 }
 
-/** ZAP packaged-scan command line for a target. Reports land in the work dir. */
 export function buildCommand(target: Target, spiderMinutes: number): string[] {
   const slug = targetSlug(target);
   const reports = ["-J", `${slug}.json`, "-r", `${slug}.html`, "-w", `${slug}.md`];
@@ -277,8 +216,7 @@ export function buildCommand(target: Target, spiderMinutes: number): string[] {
       `${url}${target.openapi_path ?? ""}`,
       "-f",
       "openapi",
-      // -S: safe mode, skipping the active scan. zap-api-scan.py attacks by
-      // default, so passive has to be asked for explicitly here.
+      // zap-api-scan.py attacks by default, so passive has to be asked for explicitly.
       ...(target.mode === "api" ? ["-S"] : []),
       ...common,
     ];
@@ -303,19 +241,16 @@ interface ZapAlert {
   alert?: unknown;
 }
 
-/** A ZAP traditional-json report: sites, each with its alerts. */
 export interface ZapReport {
   site?: { alerts?: ZapAlert[] }[];
 }
 
-/** Every alert in a report, site by site. */
 export function* alertsOf(report: ZapReport): Generator<ZapAlert> {
   for (const site of report.site ?? []) {
     yield* site.alerts ?? [];
   }
 }
 
-/** Count alerts by risk level from a ZAP traditional-json report. */
 export function countRisks(report: ZapReport): Record<Risk, number> {
   const counts: Record<Risk, number> = {
     Informational: 0,
@@ -344,13 +279,11 @@ export async function fetchStatus(url: string, timeoutSeconds: number): Promise<
     headers: { "User-Agent": USER_AGENT },
     signal: AbortSignal.timeout(timeoutSeconds * 1000),
   });
-  // Only the status matters; the body is released rather than left to the
-  // garbage collector, which holds the connection open until it runs.
+  // Released rather than left to the garbage collector, which holds the connection open.
   await response.body?.cancel();
   return response.status;
 }
 
-/** Monotonic seconds, the counterpart of Python's time.monotonic(). */
 export function monotonic(): number {
   return performance.now() / 1000;
 }
@@ -380,13 +313,7 @@ export interface WarmUpOptions {
 
 export type WarmUp = [awake: boolean, detail: string];
 
-/**
- * Wake a scale-to-zero app before scanning it.
- *
- * Retries until the app itself answers (any status but a cold-start 5xx) or
- * the deadline passes. Returns [awake, detail]; detail is the last status or
- * error, for the log line.
- */
+/** Retries only until the app itself answers (any status but a cold-start 5xx). */
 export async function warmUp(url: string, options: WarmUpOptions = {}): Promise<WarmUp> {
   const {
     fetch = fetchStatus,
@@ -402,9 +329,7 @@ export async function warmUp(url: string, options: WarmUpOptions = {}): Promise<
       if (!COLD_START_STATUSES.has(status)) return [true, `HTTP ${status}`];
       detail = `HTTP ${status}`;
     } catch (error) {
-      // Only what a cold or unreachable app causes is retried, as Python's
-      // URLError/TimeoutError/OSError were. Anything else is a bug or a bad
-      // URL, and fails the scan now rather than after three minutes.
+      // Anything but a network error is a bug or a bad URL: fail now, not after three minutes.
       if (!isNetworkError(error)) throw error;
       detail = describe(error);
     }
@@ -414,22 +339,15 @@ export async function warmUp(url: string, options: WarmUpOptions = {}): Promise<
 }
 
 /**
- * Yield each target with its warm-up, starting the next one's early.
- *
- * Scans stay one at a time, but each app's cold start (~25s measured) happens
- * while the previous app is being scanned rather than before its own scan.
- * Only one app ahead, not all of them at the start: Container Apps scales an
- * idle app back to zero after about five minutes, so with enough apps the
- * later ones would fall asleep again before their turn. Warm-ups run one at a
- * time, in order, as Python's single-worker pool ran them.
+ * Only one app ahead: Container Apps scales an idle app to zero after about
+ * five minutes, so warming them all at the start would let the later ones sleep.
  */
 export async function* warmAhead<R>(
   targets: readonly Target[],
   warm: (target: Target) => Promise<R>,
 ): AsyncGenerator<[Target, Promise<R>]> {
   let closed = false;
-  // Never left unhandled: a warm-up that fails after the walk is abandoned
-  // would otherwise crash the process with an unhandled rejection.
+  // Never left unhandled, or an abandoned warm-up's failure would crash the process.
   const start = (after: Promise<unknown>, target: Target): Promise<R> => {
     const next = after.then(
       () => (closed ? new Promise<R>(() => {}) : warm(target)),
@@ -449,7 +367,6 @@ export async function* warmAhead<R>(
       yield [target, current];
     }
   } finally {
-    // The counterpart of cancel_futures: a warm-up not yet started never is.
     closed = true;
   }
 }
@@ -484,7 +401,6 @@ export type Scan = (
   warmed?: WarmUp,
 ) => Promise<ScanResult>;
 
-/** Scan one target with its early warm-up, re-waking it first if stale. */
 export async function scanTarget(
   target: Target,
   warming: Promise<TimedWarmUp>,
@@ -498,12 +414,8 @@ export async function scanTarget(
 }
 
 /**
- * Whether any process is left in a process group.
- *
- * Signal 0 tests without sending anything. A zombie still answers it, so this
- * relies on exited members being reaped: Node reaps its own children, and the
- * JVM the wrapper orphans is re-parented to PID 1, which in the image is an
- * init (tini) that reaps it.
+ * A zombie still answers signal 0, so this relies on tini (PID 1) reaping the
+ * JVM the wrapper orphans.
  */
 export function processGroupAlive(pgid: number): boolean {
   try {
@@ -515,10 +427,6 @@ export function processGroupAlive(pgid: number): boolean {
   }
 }
 
-/**
- * Wait up to `grace` seconds for a process group to exit, then SIGKILL it.
- * Resolves true if it had to be killed.
- */
 export async function stopProcessGroup(
   pgid: number,
   grace: number = ZAP_SHUTDOWN_GRACE_SECONDS,
@@ -544,12 +452,7 @@ export async function stopProcessGroup(
 
 export type Spawn = (command: string, args: string[], options: { cwd: string }) => ChildProcess;
 
-/**
- * Start a ZAP wrapper in a session of its own, so a timeout can kill the
- * whole process group: the wrapper scripts start a JVM daemon that would
- * otherwise outlive them. No shell; the script names are fixed and the target
- * URL is one this module built.
- */
+/** In a session of its own, so a timeout can kill the JVM daemon the wrapper starts. */
 const spawnZap: Spawn = (command, args, { cwd }) =>
   nodeSpawn(command, args, { cwd, detached: true, stdio: "inherit" });
 
@@ -586,8 +489,7 @@ export async function runScan(
   } = options;
   const url = targetUrl(target);
   const [awake, detail] = warmed ?? (await warm(url));
-  // Scanned either way: ZAP's own, longer timeout may still get through, and
-  // a failed scan is reported as an error rather than silently skipped.
+  // Scanned either way: ZAP's own, longer timeout may still get through.
   log("warm_up", { target: target.name, url, awake, detail });
   const [command, ...args] = buildCommand(target, spiderMinutes);
   log("scan_started", { target: target.name, url, mode: target.mode });
@@ -634,7 +536,6 @@ export async function runScan(
   });
 }
 
-/** The part of ResourceGraphClient discovery uses. */
 export interface ResourceGraph {
   resources(query: {
     subscriptions: string[];
@@ -652,14 +553,12 @@ export async function discoverTargets(client: ResourceGraph, subscriptionIds: st
       query: RESOURCE_GRAPH_QUERY,
       options: { skipToken, resultFormat: "objectArray" },
     });
-    // objectArray: a list of row objects, though the SDK types it as any.
     rows.push(...(response.data as Row[]));
     skipToken = response.skipToken;
     if (!skipToken) return rows;
   }
 }
 
-/** The part of a blob ContainerClient the scanner and the digest use. */
 export interface Container {
   getBlockBlobClient(name: string): {
     uploadData(data: Buffer, options?: { blobHTTPHeaders?: { blobContentType?: string } }): Promise<unknown>;
@@ -674,7 +573,6 @@ export async function upload(
   data: Buffer,
   contentType: string,
 ): Promise<void> {
-  // uploadData overwrites, as upload_blob(overwrite=True) did.
   await container
     .getBlockBlobClient(name)
     .uploadData(data, { blobHTTPHeaders: { blobContentType: contentType } });
@@ -702,20 +600,17 @@ export async function uploadReports(
       uploaded = true;
     }
   }
-  // Only set when something is actually there, so a failed scan's log line
-  // and summary entry don't point at an empty path.
+  // Only when something is there, so a failed scan doesn't point at an empty path.
   if (uploaded) result.report_prefix = prefix;
 }
 
-/** `YYYY-MM-DD/HHMMSSZ-<profile>`: the profile is in the path, so a passive and an
- * active run on the same day are told apart at a glance in `make reports`. */
+/** The profile is in the path, so a passive and an active run on one day are told apart. */
 export function runPrefix(started: Date, profile: Profile): string {
   const iso = started.toISOString();
   const time = iso.slice(11, 19).replaceAll(":", "");
   return `${iso.slice(0, 10)}/${time}Z-${profile}`;
 }
 
-/** A summary.json result entry, in the Python scanner's shape. */
 export function summaryEntry(result: ScanResult): Record<string, unknown> {
   return {
     ...result,
@@ -732,8 +627,7 @@ export interface Config {
   timeoutSeconds: number;
 }
 
-// The longest timer Node keeps: setTimeout clamps a longer delay to 1ms,
-// which would time every scan out at once.
+// setTimeout clamps a longer delay to 1ms, which would time every scan out at once.
 const MAX_TIMEOUT_SECONDS = Math.floor((2 ** 31 - 1) / 1000);
 
 function wholeNumber(
@@ -751,7 +645,6 @@ function wholeNumber(
   return n;
 }
 
-/** The scan's configuration, or the error that makes it a config_error. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config | { error: string } {
   for (const name of ["TARGET_SUBSCRIPTION_IDS", "REPORT_CONTAINER_URL"]) {
     if (!env[name]?.trim()) return { error: `${name} is not set` };
@@ -785,7 +678,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config | { err
   };
 }
 
-/** What a run needs from Azure, so the wiring can be tested without it. */
 export interface Services {
   resourceGraph: ResourceGraph;
   container: Container;
@@ -796,7 +688,6 @@ export interface Services {
   now?: () => Date;
 }
 
-/** One run: discover, scan each target, upload, summarise, digest. Resolves the exit code. */
 export async function main(
   config: Config,
   services: Services,
@@ -876,19 +767,14 @@ export async function main(
     summary: `${prefix}/summary.json`,
   });
 
-  // After the summary is uploaded, because the digest reads it back. It never
-  // throws, so it cannot change the exit code.
+  // After the summary is uploaded, because the digest reads it back.
   await sendDigest(container, prefix, env.DIGEST_EMAIL_FROM ?? "");
 
-  // Findings alone never fail the run; see the module comment.
+  // Findings alone never fail the run.
   return errored.length ? 1 : 0;
 }
 
-/**
- * A scheduled run from the environment: a bad configuration is logged as
- * `config_error` and exits 2, before anything touches Azure; otherwise the
- * run's own exit code. `services` builds the Azure clients for a good one.
- */
+/** A bad configuration exits 2 before anything touches Azure. */
 export async function runFromEnv(
   services: (config: Config) => Services,
   env: NodeJS.ProcessEnv = process.env,

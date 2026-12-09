@@ -1,17 +1,6 @@
-# Findings, alerted on from the shared workspace. Passive runs only: an active
-# run is started by hand, and its findings arrive in the email it ends with
-# (src/digest.ts), so alerting on them as well would only duplicate it.
-#
-# **Why the job exits 0 when it finds something.** The platform's
-# workload-crashed alert fires on any job execution that fails
-# (`BackoffLimitExceeded`), and means "this workload is broken". A scan that
-# worked and found a High-risk alert is not that — so scan.ts exits non-zero
-# only when a scan itself failed, which the platform rule then catches for free,
-# and reports findings as a `scan_finished` line with `over_threshold: true`,
-# which this rule catches instead. Two different problems, two different alerts.
-#
-# Split on the target app, so a second app's findings are not masked by the
-# first one's alert already firing.
+# Passive runs only: an active run's findings arrive by email. The job exits 0 on findings, since
+# a failed execution means "the workload is broken"; findings are caught here instead.
+# Split on the target app, so one app's firing alert doesn't mask another's.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "findings" {
   name                = "alert-${var.project_name}-${var.environment}-findings"
   resource_group_name = data.azurerm_resource_group.this.name
@@ -19,8 +8,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "findings" {
   description         = "The weekly passive DAST scan found alerts at or above ${var.scan_fail_on} risk on a container app. The report path is in the alert payload."
   severity            = 2
 
-  # Without this every evaluation re-notifies while the rows are still in the
-  # window — see the platform's main.alerts.tf for the incident that taught it.
+  # Without this every evaluation re-notifies while the rows are still in the window.
   auto_mitigation_enabled = true
 
   scopes                = [data.azurerm_log_analytics_workspace.platform.id]
@@ -29,11 +17,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "findings" {
   target_resource_types = ["Microsoft.OperationalInsights/workspaces"]
 
   criteria {
-    # `union isfuzzy=true` plus an empty datatable, as in the platform's own
-    # rules: the console-log table is created lazily on first ingestion, and a
-    # plain reference fails rule creation on a workspace that has never seen
-    # one. `source` is filtered on so another tenant's JSON logs that happen to
-    # share an event name cannot trip this.
+    # Fuzzy union: the console-log table is created lazily, and a plain reference fails rule creation.
+    # `source` is filtered on so another tenant's logs can't trip this.
     query = <<-KQL
       union isfuzzy=true
         ContainerAppConsoleLogs_CL,

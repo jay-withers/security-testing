@@ -4,10 +4,7 @@ variable "project_name" {
   default     = "sectest"
 
   validation {
-    # Lowercase only (container apps reject uppercase), and short enough that
-    # `caj-<project>-<env>-zap` fits the 32 characters container apps allow —
-    # locals.naming.tf truncates silently rather than failing. At `sectest`
-    # that job name is 19 of 32.
+    # Short enough that `caj-<project>-<env>-zap` fits in 32: names are truncated silently.
     condition     = can(regex("^[a-z][a-z0-9]{1,14}$", var.project_name))
     error_message = "project_name must be 2-15 lowercase alphanumerics starting with a letter."
   }
@@ -25,11 +22,7 @@ variable "report_reader_object_ids" {
   default     = []
 }
 
-# --- the shared platform ------------------------------------------------------
-#
-# Resolved by name rather than from the platform's Terraform state. These
-# defaults match jay-withers/azure-container-apps at its own defaults; run
-# `make outputs` there to confirm.
+# Defaults match jay-withers/azure-container-apps' own; `make outputs` there confirms.
 
 variable "platform_resource_group_name" {
   description = "Resource group holding the shared Container Apps environment, Log Analytics workspace and action group."
@@ -54,8 +47,6 @@ variable "platform_action_group_name" {
   type        = string
   default     = "mag-platform-dev"
 }
-
-# --- the scan -----------------------------------------------------------------
 
 variable "target_subscription_ids" {
   description = "Subscription IDs to discover container apps in. The scanner's identity gets Reader on each. Empty means the subscription this is applied into."

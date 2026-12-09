@@ -1,13 +1,6 @@
 name: ci-node
 
-# The scanner's suite (src/*.ts, tests/*.test.ts): tests, tsc, ESLint,
-# Prettier and both coverage floors, via the shared node.yml, on the Node
-# mise.toml pins. The job is `test`, so it reports as `test / Test`, the
-# required check github-repos names, which ci-python reported before the
-# TypeScript replaced the Python.
-#
-# Deliberately not path filtered: a suite that runs on
-# every pull request is the one that is known to pass.
+# Reports as `test / Test`, the check github-repos requires. Not path filtered on purpose.
 on:
   pull_request:
     branches: [main]
@@ -20,7 +13,6 @@ jobs:
     uses: jay-withers/workflows/.github/workflows/node.yml@749fac843a799004310d73bd08b6d663046ad08e # v1.42.5
     with:
       coverage: true
-      # Both floors fail the check: the total, so the scanner can't slip, and
-      # the lines a PR changes, so new code comes with its tests.
+      # Both the total and the PR's changed lines must meet the floor.
       coverage-min: "90"
       diff-coverage: "90"

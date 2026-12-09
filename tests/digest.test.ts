@@ -1,6 +1,3 @@
-// The digest: no Azure, no Resend. Ported from the Python scanner's test_digest.py's digest
-// cases, case for case; the mailer's are in mailer.test.ts.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { accepted, type Accepted } from "../src/accepted.ts";
@@ -510,8 +507,6 @@ describe("sendDigest", () => {
     });
   });
 });
-
-// --- accepted findings -------------------------------------------------------
 
 const STYLE = alert("10055-6", "CSP: style-src unsafe-inline", 2);
 const ACCEPT_STYLE: Accepted[] = [{ rule: "10055-6", risk: "Medium", reason: "Deliberate, see health#70" }];

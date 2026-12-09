@@ -1,10 +1,4 @@
-# Where scan reports land: HTML, JSON and Markdown per target, under
-# <date>/<time>/<subscription>/<resource group>/<app>/, plus one summary.json
-# per run.
-#
-# Reports are regenerable — the next run produces fresh ones — so unlike a
-# store of record this carries no `prevent_destroy`, and a lifecycle policy
-# expires them.
+# Reports are regenerable, so no `prevent_destroy`, and a lifecycle policy expires them.
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_storage_account" "reports" {
   # checkov:skip=CKV_AZURE_206: LRS on purpose. The reports are rebuilt by the
@@ -18,8 +12,7 @@ resource "azurerm_storage_account" "reports" {
   #   key, rotation and an identity grant on it, for regenerable reports.
   # checkov:skip=CKV2_AZURE_33: no private endpoint, as above.
   # checkov:skip=CKV2_AZURE_47: public access as above.
-  # Carries the random part (locals.naming.tf): storage account names are
-  # globally unique across every Azure tenant, not just this subscription.
+  # Storage account names are global across every tenant, hence the random part.
   name                = local.names.storage_account
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
@@ -33,9 +26,7 @@ resource "azurerm_storage_account" "reports" {
   allow_nested_items_to_be_public = false
   public_network_access           = "Enabled"
 
-  # **Entra ID only.** No connection string and no SAS exists to leak, and RBAC
-  # is the only way in. It also means `az storage blob` needs
-  # `--auth-mode login`.
+  # Entra ID only: no key or SAS to leak. `az storage blob` needs `--auth-mode login`.
   shared_access_key_enabled = false
 
   blob_properties {
@@ -80,8 +71,7 @@ resource "azurerm_storage_management_policy" "reports" {
   }
 }
 
-# The scanner writes reports through this. Scoped to the container rather than
-# the account: the identity has no reason to reach anything else.
+# Scoped to the container: the identity has no reason to reach anything else.
 resource "azurerm_role_assignment" "identity_reports_contributor" {
   scope                = local.reports_container_scope
   role_definition_name = "Storage Blob Data Contributor"
@@ -89,7 +79,6 @@ resource "azurerm_role_assignment" "identity_reports_contributor" {
   principal_type       = "ServicePrincipal"
 }
 
-# The administrator can read the reports — which is what `make reports` does.
 # Reader, not Contributor: nothing but the scanner should be writing here.
 resource "azurerm_role_assignment" "deployer_reports_reader" {
   for_each = toset(concat([var.administrator_object_id], var.report_reader_object_ids))

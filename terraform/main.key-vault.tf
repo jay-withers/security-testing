@@ -1,15 +1,5 @@
-# The digest's two secrets, read by the scanner (mailer.ts) at the end of every run. Mirrors
-# jay-withers/finances' main.key-vault.tf; the reasoning behind each setting is
-# there too. Because the vault holds only this project's secrets, the
-# identity's grant can be vault-wide without widening anything.
-#
-# Both are set by hand (`make secrets`), and Terraform manages neither:
-#
-#   RESEND-API-KEY   sends the digest
-#   DIGEST-EMAIL-TO  comma-separated recipients; absent means the digest skips
-#
-# No `prevent_destroy`, for the same reason purge protection is off: both
-# secrets are re-set in a minute, and a destroy should free the name.
+# Both secrets are set by hand (`make secrets`); Terraform manages neither. No `prevent_destroy`:
+# they are re-set in a minute, and a destroy should free the name.
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_key_vault" "this" {
   # checkov:skip=CKV_AZURE_42: purge protection deliberately off — see below.
@@ -19,8 +9,7 @@ resource "azurerm_key_vault" "this" {
   #   private endpoint (a standing monthly cost, and the shared environment has
   #   no VNet) or a static egress IP a Consumption job does not have.
   # checkov:skip=CKV2_AZURE_32: no private endpoint, as above.
-  # Carries the random part (locals.naming.tf): vault names are global across
-  # every Azure tenant, and finances' first apply collided without it.
+  # Vault names are global across every tenant, hence the random part.
   name                = local.names.key_vault
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
@@ -29,13 +18,11 @@ resource "azurerm_key_vault" "this" {
 
   rbac_authorization_enabled = true
 
-  # Off so `terraform destroy` really removes it rather than leaving a
-  # soft-deleted vault holding a globally unique name. Paired with
-  # `purge_soft_delete_on_destroy` in versions.tf.
+  # Off so a destroy frees the globally unique name rather than leaving a soft-deleted vault.
   purge_protection_enabled   = false
   soft_delete_retention_days = 7
 
-  # Stated rather than defaulted, because the skip above claims it.
+  # Stated because the skip above claims it.
   public_network_access_enabled = true
 
   tags = local.tags
@@ -45,15 +32,12 @@ resource "azurerm_role_assignment" "identity_secrets_user" {
   scope                = azurerm_key_vault.this.id
   role_definition_name = "Key Vault Secrets User"
   principal_id         = azurerm_user_assigned_identity.this.principal_id
-  # Stated explicitly: without it the provider looks the principal up in the
-  # directory, which fails intermittently on an identity created moments ago.
+  # Without it the provider looks the principal up, which fails on an identity created moments ago.
   principal_type = "ServicePrincipal"
 }
 
-# So the administrator can set the two secrets. No `azurerm_key_vault_secret`:
-# a secret value belongs in neither source nor state. Not "whoever applies":
-# cd-terraform applies as the pipeline identity, which would move this grant
-# to itself on every run.
+# A secret value belongs in neither source nor state. Not "whoever applies": that would move
+# the grant to the pipeline identity on every run.
 resource "azurerm_role_assignment" "deployer_secrets_officer" {
   scope                = azurerm_key_vault.this.id
   role_definition_name = "Key Vault Secrets Officer"

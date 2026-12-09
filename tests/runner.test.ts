@@ -1,13 +1,4 @@
-// The glue around ZAP: how a run is classified, killed, discovered and stored.
-// Ported from the Python scanner's test_runner.py, plus main(), which the Python left untested.
-//
-// scan.test.ts covers the pure functions. This covers what decides whether a
-// scan *counts*: a ZAP that crashed or hung must come out as `error` or
-// `timeout`, never as a clean `completed`, and an app on a second page of
-// Resource Graph results must still be scanned. ZAP and Azure are faked at
-// the module's seams (spawn, the Resource Graph client, the container), and
-// process-group handling runs against real processes.
-
+// ZAP and Azure are faked at the module's seams; process-group handling runs against real processes.
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -105,7 +96,6 @@ describe("runScan", () => {
       High: 0,
     });
     expect(fake.cwd).toBe(workDir);
-    // ZAP's JVM is reaped after every scan.
     expect(fake.stopped.map(([pgid]) => pgid)).toEqual([4242]);
   });
 
@@ -189,7 +179,6 @@ describe("runScan", () => {
 
     expect(result.status).toBe("completed");
     expect(warmed).toEqual(["https://app.example.azurecontainerapps.io"]);
-    // stop said it had to kill ZAP's JVM, and that is logged.
     expect(lines.some((l) => l.event === "zap_killed")).toBe(true);
   });
 
@@ -200,8 +189,6 @@ describe("runScan", () => {
     await expect(run()).rejects.toThrow("ENOENT");
   });
 });
-
-// --- stopProcessGroup, against real processes --------------------------------
 
 /** A wrapper that exits at once, leaving a child running in its process group,
  * like zap-full-scan.py leaving ZAP's JVM behind. */
@@ -267,8 +254,6 @@ describe("stopProcessGroup", () => {
   });
 });
 
-// --- discoverTargets ---------------------------------------------------------
-
 describe("discoverTargets", () => {
   it("follows every page", async () => {
     // An app on page two that went unread would simply never be scanned.
@@ -293,8 +278,6 @@ describe("discoverTargets", () => {
     expect(requests[0]?.options.resultFormat).toBe("objectArray");
   });
 });
-
-// --- uploadReports -----------------------------------------------------------
 
 describe("uploadReports", () => {
   it("lands reports under the run, subscription, group and app", async () => {
@@ -325,8 +308,6 @@ describe("uploadReports", () => {
     expect(result.report_prefix).toBeNull();
   });
 });
-
-// --- main --------------------------------------------------------------------
 
 describe("main", () => {
   const config: scan.Config = {

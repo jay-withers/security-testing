@@ -1,23 +1,10 @@
 /**
- * The digest email, via Resend.
- *
- * Adapted from jay-withers/finances src/finances/mailer.py: the same provider,
- * the same Key Vault secrets and the same contract. Fix contract bugs in both.
- *
- * **Sending never throws.** It resolves what happened, and the caller logs it.
- *
- * **An absent `DIGEST-EMAIL-TO` means skip**, not fail, so the digest has to
- * be switched on deliberately. The recipients and the API key come from Key
- * Vault at run time, not from Terraform: a personal address in a public
- * repository is permanent, and a runtime lookup means changing it needs no
- * redeploy. Locally, `DIGEST_EMAIL_TO` and `RESEND_API_KEY` in the
- * environment win.
+ * Sending never throws. An absent DIGEST-EMAIL-TO means skip, and both secrets
+ * come from Key Vault at run time: a personal address in a public repo is permanent.
  */
-
 export const RESEND_ENDPOINT = "https://api.resend.com/emails";
 export const TIMEOUT_SECONDS = 20;
-// Resend sits behind Cloudflare, which rejects a client's default User-Agent
-// with a 403 ("error code: 1010") before the request reaches the API.
+// Cloudflare in front of Resend rejects a client's default User-Agent with a 403.
 export const USER_AGENT = "sectest-digest (+https://github.com/jay-withers/security-testing)";
 
 export interface MailResult {
@@ -33,20 +20,13 @@ function mailResult(
   return { status, provider_id: null, error: null, ...fields };
 }
 
-/** The part of Key Vault's SecretClient a lookup uses. */
 export interface SecretStore {
   getSecret(name: string): Promise<{ value?: string }>;
 }
 
 export type Secret = (name: string) => Promise<string | null>;
 
-/**
- * A hyphenated Key Vault secret, or null if it does not exist or is empty.
- *
- * The environment (`DIGEST-EMAIL-TO` as `DIGEST_EMAIL_TO`) wins, which is what
- * lets this run locally with no vault. `vault` makes the client for
- * KEY_VAULT_URI, and is only called when that is set.
- */
+/** The environment wins, which lets this run locally with no vault. */
 export async function getSecret(
   name: string,
   vault: (uri: string) => SecretStore,
@@ -78,9 +58,7 @@ export const post: Post = async (url, body, headers) => {
     signal: AbortSignal.timeout(TIMEOUT_SECONDS * 1000),
   });
   if (!response.ok) {
-    // Resend explains a rejection (an unverified sender, a bad key) in the
-    // body; the status line alone says nothing. The body never echoes the
-    // key, so it is safe to log.
+    // The status line alone says nothing; the body never echoes the key, so it is safe to log.
     const detail = (await response.text().catch(() => "")).slice(0, 500);
     throw new Error(`HTTP ${response.status}: ${detail || response.statusText}`);
   }
@@ -92,7 +70,6 @@ function describe(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
-/** Send one email, resolving what happened rather than throwing. */
 export async function send(
   subject: string,
   html: string,

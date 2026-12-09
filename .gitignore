@@ -9,10 +9,7 @@
 crash.log
 crash.*.log
 
-# *.tfvars files are committed intentionally (the dev environment's inputs —
-# see terraform/environments/). Do not put secrets in them; use Azure Key
-# Vault, GitHub Actions secrets, or ARM_* environment variables instead.
-# gitleaks (pre-commit and CI) scans every commit as a backstop.
+# *.tfvars are committed on purpose: never put secrets in them.
 
 # CLI configuration and override files
 .terraformrc
@@ -22,9 +19,7 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# The provider lock file IS committed: this is a root configuration, not a
-# reusable module, so the versions it resolves are the ones that get applied.
-# Regenerate it for every platform that runs terraform, not just this host:
+# The provider lock file is committed: lock every platform that runs terraform.
 #   terraform providers lock \
 #     -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_arm64
 

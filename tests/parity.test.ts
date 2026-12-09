@@ -1,11 +1,5 @@
-// Golden parity with the Python digest. tests/fixtures/digest-golden.json is
-// what the Python scanner's digest.py rendered for the runs in
-// digest-scenarios.json, byte for byte, so the email a reader gets did not
-// change with the port, and does not drift by accident since.
-//
-// After a deliberate change to the digest's output, rewrite it from this
-// digest with `UPDATE_GOLDEN=1 npm test -- tests/parity.test.ts`, and review
-// the diff in tests/fixtures/digest-golden.json as part of the change.
+// Golden parity with the old Python digest's output. After a deliberate change, rewrite it with
+// `UPDATE_GOLDEN=1 npm test -- tests/parity.test.ts` and review the diff.
 
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -51,8 +45,7 @@ const updating = process.env.UPDATE_GOLDEN === "1";
 
 afterAll(() => {
   if (updating) {
-    // Every scenario or nothing: a filtered run (-t) or a scenario that threw
-    // would otherwise drop the rest from the golden file without a word.
+    // Every scenario or nothing: a filtered run or one that threw would silently drop the rest.
     const missing = scenarios.map((s) => s.name).filter((name) => !(name in rendered));
     if (missing.length)
       throw new Error(`not rewriting digest-golden.json: ${missing.join(", ")} did not render`);
