@@ -8,7 +8,8 @@ A scheduled DAST scanner (OWASP ZAP) that runs as a Container Apps **job** on
 the shared platform environment from
 [jay-withers/azure-container-apps](https://github.com/jay-withers/azure-container-apps).
 It discovers every container app with external ingress (Azure Resource Graph),
-scans each one over the public internet, and writes the reports to Blob
+scans each one over the public internet (plus the apps hosted elsewhere in
+`static_targets`, which have no tags, so both profiles scan them), and writes the reports to Blob
 Storage. There are two jobs on the same image, chosen by `SCAN_PROFILE`:
 **passive**, weekly, for every app, which never sends attack payloads and
 ends by emailing a digest of what changed since the previous passive run, and

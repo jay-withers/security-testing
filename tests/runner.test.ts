@@ -312,6 +312,7 @@ describe("uploadReports", () => {
 describe("main", () => {
   const config: scan.Config = {
     subscriptionIds: ["sub"],
+    staticTargets: [],
     containerUrl: "https://acct.blob.core.windows.net/reports",
     failOn: "Medium",
     profile: "passive",
@@ -325,6 +326,29 @@ describe("main", () => {
     let tick = 0;
     return () => new Date(Date.UTC(2026, 10, 5, 6, 0, tick++));
   };
+
+  it("scans a static target even when discovery finds nothing", async () => {
+    const scanned: string[] = [];
+
+    await scan.main(
+      { ...config, staticTargets: [{ id: "static/health", name: "health", fqdn: "health.example.com" }] },
+      {
+        resourceGraph: graph([]),
+        container: new FakeContainer(),
+        sendDigest: async () => {},
+        warm: async () => [true, "HTTP 200", 0],
+        scan: async (t) => {
+          scanned.push(scan.targetUrl(t));
+          return scan.scanResult(t, "completed");
+        },
+        workDir,
+        now: clock(),
+      },
+      {},
+    );
+
+    expect(scanned).toEqual(["https://health.example.com"]);
+  });
 
   it("scans each target, uploads the summary, sends the digest and exits 0 on findings", async () => {
     const container = new FakeContainer();
@@ -490,6 +514,7 @@ exit 2
       const code = await scan.main(
         {
           subscriptionIds: ["sub"],
+          staticTargets: [],
           containerUrl: "x",
           failOn: "High",
           profile: "passive",

@@ -34,6 +34,7 @@ locals {
   scanner_env = {
     AZURE_CLIENT_ID         = azurerm_user_assigned_identity.this.client_id
     TARGET_SUBSCRIPTION_IDS = join(",", local.target_subscription_ids)
+    STATIC_TARGETS          = join(",", [for name, host in var.static_targets : "${name}=${host}"])
     REPORT_CONTAINER_URL    = "${azurerm_storage_account.reports.primary_blob_endpoint}${azurerm_storage_container.reports.name}"
     SCAN_FAIL_ON            = var.scan_fail_on
     ENVIRONMENT             = var.environment
