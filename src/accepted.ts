@@ -1,7 +1,8 @@
 /**
  * Accepted risks: never open, new or resolved; the digest lists them apart with
  * their reason. A reason must point at where the decision is written down.
- * `app` is the full container app name (`ca-health-dev`), or "*".
+ * `app` is the full container app name (`ca-finances-dev`),
+ * a static target's name (`health`), or "*".
  */
 export interface Accepted {
   readonly rule: string;

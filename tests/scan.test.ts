@@ -581,8 +581,31 @@ describe("readConfig", () => {
       profile: "passive",
       spiderMinutes: 5,
       timeoutSeconds: 1800,
+      staticTargets: [],
     });
   });
+
+  it("reads apps hosted elsewhere from STATIC_TARGETS and scans them like any other", () => {
+    const result = scan.readConfig({ ...base, STATIC_TARGETS: " health=health.example.com, " });
+    if ("error" in result) throw new Error(result.error);
+    for (const [profile, mode] of [
+      ["passive", "baseline"],
+      ["active", "full"],
+    ] as const) {
+      const target = only(result.staticTargets, profile);
+      expect(target).toMatchObject({ id: "static/health", name: "health", mode });
+      expect(scan.targetUrl(target)).toBe("https://health.example.com");
+      expect(scan.targetSlug(target)).toBe("static-health");
+    }
+  });
+
+  it.each(["health", "health=https://health.example.com", "=health.example.com", "health=a b"])(
+    "refuses STATIC_TARGETS=%s",
+    (value) => {
+      const result = scan.readConfig({ ...base, STATIC_TARGETS: value });
+      expect("error" in result && result.error).toContain("STATIC_TARGETS");
+    },
+  );
 
   it.each([
     [{ REPORT_CONTAINER_URL: "x" }, "TARGET_SUBSCRIPTION_IDS is not set"],

@@ -63,6 +63,7 @@ No modules.
 | <a name="input_report_reader_object_ids"></a> [report\_reader\_object\_ids](#input\_report\_reader\_object\_ids) | Extra Entra object IDs granted Storage Blob Data Reader on the reports container. `administrator_object_id` is always included, so this is only for a second person or a second machine. | `list(string)` | `[]` | no |
 | <a name="input_report_retention_days"></a> [report\_retention\_days](#input\_report\_retention\_days) | Days scan reports are kept before the lifecycle policy deletes them. | `number` | `90` | no |
 | <a name="input_scan_fail_on"></a> [scan\_fail\_on](#input\_scan\_fail\_on) | Lowest ZAP alert risk that raises the findings alert: `Low`, `Medium` or `High`. Findings never fail the job itself — see main.alerts.tf. | `string` | `"High"` | no |
+| <a name="input_static_targets"></a> [static\_targets](#input\_static\_targets) | Apps hosted outside the subscriptions, so discovery can't find them: name => hostname, each scanned over https. | `map(string)` | `{}` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags merged over the defaults in locals.tf. | `map(string)` | `{}` | no |
 | <a name="input_target_subscription_ids"></a> [target\_subscription\_ids](#input\_target\_subscription\_ids) | Subscription IDs to discover container apps in. The scanner's identity gets Reader on each. Empty means the subscription this is applied into. | `list(string)` | `[]` | no |
 

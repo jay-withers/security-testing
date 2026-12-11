@@ -59,6 +59,18 @@ variable "target_subscription_ids" {
   }
 }
 
+variable "static_targets" {
+  description = "Apps hosted outside the subscriptions, so discovery can't find them: name => hostname, each scanned over https."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition = alltrue([for name, host in var.static_targets :
+    can(regex("^[a-z0-9-]+$", name)) && can(regex("^[a-z0-9.-]+$", host))])
+    error_message = "static_targets maps a lowercase name to a bare hostname, with no scheme or path."
+  }
+}
+
 variable "passive_scan_cron_expression" {
   description = "When the passive scan of every app runs, in **UTC** — Container Apps jobs have no timezone setting. Each run ends by emailing the digest. The default is 06:00 UTC every Monday, so the digest is waiting at the start of the week under both GMT and BST."
   type        = string

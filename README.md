@@ -2,8 +2,8 @@
 
 A scheduled DAST scanner for the shared Azure Container Apps platform
 ([jay-withers/azure-container-apps](https://github.com/jay-withers/azure-container-apps)).
-Two Container Apps **jobs** find every container app with **external
-ingress** in the target subscriptions, run an [OWASP ZAP](https://www.zaproxy.org/)
+Two Container Apps **jobs** take every container app with **external
+ingress** in the target subscriptions, plus any [listed by hostname](#controlling-what-gets-scanned), run an [OWASP ZAP](https://www.zaproxy.org/)
 scan against each one from the public internet, and write the reports to
 Blob Storage:
 
@@ -37,7 +37,7 @@ creates or changes them.
 ```text
 caj-sectest-dev-zap      passive  weekly  Mon 06:00 UTC   zap-baseline.py | zap-api-scan.py -S
 caj-sectest-dev-zapfull  active   manual  make scan PROFILE=active   zap-full-scan.py | zap-api-scan.py
-  1. Resource Graph: container apps with external ingress (identity: Reader)
+  1. Resource Graph: container apps with external ingress (identity: Reader), plus static_targets
   2. one ZAP scan per app, per the profile and the app's tags
   3. reports  ──▶ st…/reports/<date>/<time>-<profile>/<sub>/<rg>/<app>/report.{html,json,md}
                   st…/reports/<date>/<time>-<profile>/summary.json
@@ -59,6 +59,10 @@ Tags go on the *target* container app:
 
 Apps that are stopped or have no ingress FQDN are skipped. Each skip is logged
 with its reason.
+
+An app hosted outside these subscriptions isn't discovered, so it's listed in
+`static_targets` (`environments/dev.tfvars`): today, health on Google Cloud Run.
+It has no tags, so both profiles scan it.
 
 ## Findings and failures
 

@@ -1,5 +1,6 @@
 /**
- * DAST scanner: runs OWASP ZAP against every Container App with external ingress.
+ * DAST scanner: runs OWASP ZAP against every Container App with external ingress,
+ * and the apps hosted elsewhere that STATIC_TARGETS names (`name=hostname,...`).
  *
  * Exit status is 0 whenever every scan ran, even if it found something: a
  * non-zero exit trips the platform's workload-crashed alert. Findings are
@@ -620,6 +621,7 @@ export function summaryEntry(result: ScanResult): Record<string, unknown> {
 
 export interface Config {
   subscriptionIds: string[];
+  staticTargets: Row[];
   containerUrl: string;
   failOn: Risk;
   profile: Profile;
@@ -665,7 +667,22 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config | { err
   } catch (error) {
     return { error: (error as Error).message };
   }
+  const staticTargets: Row[] = [];
+  for (const entry of (env.STATIC_TARGETS ?? "").split(",").map((s) => s.trim())) {
+    if (!entry) continue;
+    const [, name, fqdn] = /^([a-z0-9-]+)=([a-z0-9.-]+)$/i.exec(entry) ?? [];
+    if (!name || !fqdn) return { error: `STATIC_TARGETS must be name=hostname, not '${entry}'` };
+    // The id is what the digest compares runs by, and the rest names the report's blob path.
+    staticTargets.push({
+      id: `static/${name}`,
+      name,
+      fqdn,
+      resourceGroup: "static",
+      subscriptionId: "external",
+    });
+  }
   return {
+    staticTargets,
     subscriptionIds: (env.TARGET_SUBSCRIPTION_IDS as string)
       .split(",")
       .map((s) => s.trim())
@@ -707,7 +724,7 @@ export async function main(
   const prefix = runPrefix(started, profile);
 
   const { targets, skipped } = selectTargets(
-    await discoverTargets(resourceGraph, config.subscriptionIds),
+    [...(await discoverTargets(resourceGraph, config.subscriptionIds)), ...config.staticTargets],
     profile,
   );
   for (const s of skipped) log("target_skipped", { ...s });
