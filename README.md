@@ -61,8 +61,9 @@ Apps that are stopped or have no ingress FQDN are skipped. Each skip is logged
 with its reason.
 
 An app hosted outside these subscriptions isn't discovered, so it's listed in
-`static_targets` (`environments/dev.tfvars`): today, health on Google Cloud Run.
-It has no tags, so both profiles scan it.
+`static_targets` (`environments/dev.tfvars`): today, health and
+gcp-observability on Google Cloud Run. These have no tags, so both profiles scan
+them.
 
 ## Findings and failures
 
