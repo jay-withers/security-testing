@@ -149,7 +149,7 @@ Only scan apps you own, and follow Microsoft's
 ## First deployment
 
 1. Make sure github-repos has applied this repo's `state_consumers` entry.
-   That creates the state container `security-testing` in `sttfsharedjw`,
+   That creates the state container `security-testing` in `sttfsharedjw2`,
    the resource group `rg-sectest-dev`, the pipeline's OIDC identity and the
    `dev` GitHub environment's variables.
 2. Make sure the platform is applied (`rg-platform-dev`, `cae-platform-dev`,
