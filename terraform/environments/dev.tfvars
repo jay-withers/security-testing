@@ -1,6 +1,7 @@
 environment = "dev"
 
-# health runs on Google Cloud Run.
+# These run on Google Cloud Run.
 static_targets = {
-  health = "health.jaywithers.uk"
+  health            = "health.jaywithers.uk"
+  gcp-observability = "observability-gcp.jaywithers.uk"
 }
