@@ -2,11 +2,11 @@
 # Pre-commit only: the ZAP wrappers use the image's own python3.
 python = "3.11.18"
 # Must match the major of the image's node-app (ci-container-build checks). Moved by hand, once LTS.
-node = "26.14.0"
+node = "26.15.0"
 pre-commit = "4.7.0"
 # actionlint lints workflow run: blocks with it, and silently skips them without it.
 shellcheck = "0.12.0"
-hadolint = "2.15.1"
+hadolint = "2.16.1"
 terraform = "1.17.2"
 tflint = "0.66.0"
 terraform-docs = "0.25.1"
