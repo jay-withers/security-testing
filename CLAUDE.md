@@ -18,7 +18,7 @@ has **no schedule**, and ends by emailing its findings instead of alerting. It's
 because `local.scan_profiles.active.cron = null`. `security-scan = "false"` skips an app in both. The passive
 profile must never attack. `zap-api-scan.py` is active by default, so it
 always gets `-S` there, and the "never attacks in the passive profile" test in `tests/scan.test.ts` guards this. It is a platform *tenant* shaped like
-[jay-withers/finances](https://github.com/jay-withers/finances): follow that
+[jay-withers/career](https://github.com/jay-withers/career): follow that
 repo's conventions when in doubt.
 
 ## Layout
