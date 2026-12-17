@@ -1,5 +1,5 @@
 # Both secrets are set by hand (`make secrets`); Terraform manages neither. No `prevent_destroy`:
-# they are re-set in a minute, and a destroy should free the name.
+# they are re-set in a minute, and the lock below stops an accidental delete.
 # tflint-ignore: azurerm_resources_missing_prevent_destroy
 resource "azurerm_key_vault" "this" {
   # checkov:skip=CKV_AZURE_42: purge protection deliberately off — see below.
@@ -26,6 +26,14 @@ resource "azurerm_key_vault" "this" {
   public_network_access_enabled = true
 
   tags = local.tags
+}
+
+# Stops a portal or CLI delete. It also blocks removing the role assignments below.
+resource "azurerm_management_lock" "key_vault" {
+  name       = "lock-${azurerm_key_vault.this.name}"
+  scope      = azurerm_key_vault.this.id
+  lock_level = "CanNotDelete"
+  notes      = "The digest's secrets, set by hand. Remove with github-repos' manual-remove-lock."
 }
 
 resource "azurerm_role_assignment" "identity_secrets_user" {
