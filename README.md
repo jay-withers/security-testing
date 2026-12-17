@@ -29,7 +29,7 @@ outweighed what it added. Code scanning in each app's CI (CodeQL, bandit,
 `pip-audit`) is the cheaper way to catch injection bugs in your own code,
 including behind the login, which ZAP can't reach.
 
-It is a tenant of the platform, the same way `finances` is. The shared
+It is a tenant of the platform, the same way `career` is. The shared
 Container Apps environment (`cae-platform-dev`) and Log Analytics workspace
 (`log-platform-dev`) are resolved by name in `terraform/data.tf`. Nothing here
 creates or changes them.
@@ -61,8 +61,8 @@ Apps that are stopped or have no ingress FQDN are skipped. Each skip is logged
 with its reason.
 
 An app hosted outside these subscriptions isn't discovered, so it's listed in
-`static_targets` (`environments/dev.tfvars`): today, health and
-gcp-observability on Google Cloud Run. These have no tags, so both profiles scan
+`static_targets` (`environments/dev.tfvars`): today, finances,
+health and gcp-observability on Google Cloud Run. These have no tags, so both profiles scan
 them.
 
 ## Findings and failures
