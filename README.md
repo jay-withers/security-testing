@@ -24,7 +24,7 @@ A clean passive scan does **not** mean an active scan would find nothing. They
 look for different things. Passive sees misconfiguration that shows in normal
 responses. Injection flaws only show when an attack is sent. Active scanning is
 on demand because, for apps whose only public surface is a login form, a
-weekly run's cost (an app-error alert per app, a flood of failed logins)
+weekly run's cost (a burst of HTTP errors per app, a flood of failed logins)
 outweighed what it added. Code scanning in each app's CI (CodeQL, bandit,
 `pip-audit`) is the cheaper way to catch injection bugs in your own code,
 including behind the login, which ZAP can't reach.
@@ -41,7 +41,7 @@ caj-sectest-dev-zapfull  active   manual  make scan PROFILE=active   zap-full-sc
   2. one ZAP scan per app, per the profile and the app's tags
   3. reports  ──▶ st…/reports/<date>/<time>-<profile>/<sub>/<rg>/<app>/report.{html,json,md}
                   st…/reports/<date>/<time>-<profile>/summary.json
-  4. stdout   ──▶ shared environment ──▶ log-platform-dev  ──▶ findings alert (passive only)
+  4. stdout   ──▶ shared environment ──▶ log-platform-dev  ──▶ observability
   5. compare with the previous run of the same profile ──▶ Resend ──▶ digest email
 ```
 
@@ -67,20 +67,19 @@ them.
 
 ## Findings and failures
 
-These are two different signals, and they go to two different alerts.
+These are two different signals. Neither is an alert: observability shows
+both, and the [daily estate check](https://github.com/jay-withers/factory/blob/main/docs/plans/daily-estate-check.md) reads it each morning.
 
 - **The scan found something** at or above `scan_fail_on` (default `High`).
   The job still **exits 0**. Each target logs a `scan_finished` JSON line with
-  `over_threshold: true`. For a passive run, this repo's own alert
-  (`terraform/main.alerts.tf`) fires against the shared workspace, split per
-  target app, through the platform's action group. An active run's findings
-  arrive in [its digest email](#the-digest) instead, not as alerts.
+  `over_threshold: true`, which observability's security view reads.
+  Every run's [digest email](#the-digest) lists the findings too.
 - **The scan itself broke**: ZAP crashed, a target timed out, or there was an
-  RBAC 403. The job **exits 1**. The platform's existing workload-crashed
-  alert picks that up with no wiring from here.
+  RBAC 403. The job **exits 1**, and observability reports a failed run with
+  no wiring from here.
 
 The job exits 0 on findings because a failed execution means "this workload
-is broken" to the platform. A finding is not that.
+is broken". A finding is not that.
 
 ## The digest
 
@@ -93,7 +92,7 @@ what changed since the previous passive run:
 - **accepted** findings, with their reason: risks taken on purpose, listed
   in `src/accepted.ts` by ZAP rule, risk and app. They are never
   counted as open, new or resolved, so a decision doesn't read as news every
-  week. The findings alert still counts them.
+  week.
 - scans that failed, and apps that were skipped
 
 An app whose scan failed has no findings marked resolved, and an app scanned
@@ -102,8 +101,7 @@ for the first time is listed as a first scan rather than as new findings.
 Active runs email a digest too, with "Active security scan" in the subject.
 It is compared only with the previous active run, never with a passive one,
 and it lists every open finding as well as what changed, because the email is
-how an active run's result arrives. Active findings don't trigger the
-findings alert.
+how an active run's result arrives.
 
 Mail goes through [Resend](https://resend.com), as in finances. The API key
 and the recipients are Key Vault secrets (`make secrets` prints the commands).
@@ -124,21 +122,17 @@ isn't tagged `security-scan-mode = "passive"`.
 
 - **HTTP log volume.** Every request ZAP makes to a target app becomes a row
   in `ContainerAppHTTPLogs`, and those rows count against the shared
-  workspace's 0.15 GB/day cap. Hitting that cap blinds every tenant's alerts
+  workspace's 0.15 GB/day cap. Hitting that cap stops every tenant's logging
   for the rest of the day. A passive scan is a few hundred requests per app,
   which is negligible. An active scan can be thousands to tens of thousands
   per app. Watch the platform's log-quota alert after an active run, and
   don't start one late in a day that's already been busy.
-- **The platform's app-error alert.** That rule fires when the same
-  (app, path, 4xx/5xx) repeats 3 or more times in 15 minutes. Passive scans
-  should stay under that. Active scans will not, so expect it to fire for
-  each app an active run attacks, until the rule excludes the scanner. The
-  rule ignores 401s, so attacks refused by a login don't count, but 422s
-  from malformed form data do. Every scan request carries the
-  User-Agent `sectest-dast-scanner (…)` (`USER_AGENT` in
-  `src/scan.ts`), so the platform rule can exclude scanner traffic
-  rather than fire on it. That change belongs in azure-container-apps, not
-  here.
+- **HTTP errors in each app's logs.** An active scan makes every app it
+  attacks return many 4xx/5xx responses (422s from malformed form data, for
+  example), so expect observability and the next morning's estate check to
+  show errors for those apps. Every scan request carries the User-Agent
+  `sectest-dast-scanner (…)` (`USER_AGENT` in `src/scan.ts`), so scanner
+  traffic can be told apart.
 - **Egress IP.** On the Consumption plan the job's outbound IP is not static.
   A target that restricts ingress by IP will reject the scan, and the result
   will look like a near-empty report.
@@ -152,9 +146,8 @@ Only scan apps you own, and follow Microsoft's
    That creates the state container `security-testing` in `sttfsharedjw2`,
    the resource group `rg-sectest-dev`, the pipeline's OIDC identity and the
    `dev` GitHub environment's variables.
-2. Make sure the platform is applied (`rg-platform-dev`, `cae-platform-dev`,
-   `log-platform-dev`, `mag-platform-dev`). The data sources fail at plan time
-   otherwise.
+2. Make sure the platform is applied (`cae-platform-dev` in
+   `rg-platform-dev`). The data source fails at plan time otherwise.
 3. Run `make plan`, then `make apply` locally. Whoever applies needs Owner or
    User Access Administrator on every target subscription, because the
    scanner's identity is granted Reader there, which the pipeline's identity
@@ -219,7 +212,7 @@ nothing else, and waits for it to succeed. If the deploy or the check fails, the
 **Run `make deploy` again after any apply that recreates a job.** Switching
 a job between scheduled and manual replaces it, for example (a new cron
 expression updates in place). The new job comes back on
-the placeholder, which exits 0, so no alert fires: runs "succeed" and nothing
+the placeholder, which exits 0, so nothing reports a failure: runs "succeed" and nothing
 is scanned. If `make reports` shows no new runs, check this first.
 
 ## CI/CD
@@ -304,7 +297,6 @@ terraform/
   main.container-apps-jobs.tf  # the scheduled scanner job
   main.identity.tf         # identity + Reader on target subscriptions
   main.storage.tf          # reports storage, lifecycle, RBAC
-  main.alerts.tf           # findings alert on the shared workspace
   main.key-vault.tf        # the digest's Resend key and recipients
   backends/dev.hcl         # partial backend config
   environments/dev.tfvars

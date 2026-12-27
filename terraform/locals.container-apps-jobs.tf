@@ -11,7 +11,7 @@ locals {
 
   target_subscription_ids = length(var.target_subscription_ids) > 0 ? var.target_subscription_ids : [data.azurerm_subscription.current.subscription_id]
 
-  # Filtered on by the findings alert, so another tenant's logs can never match it.
+  # Tags every log line, so the scanner's are told apart from another tenant's.
   log_source = "sectest"
 
   # Passive is weekly: findings change on deploy, and every run wakes each app. Active sends

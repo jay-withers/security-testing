@@ -6,7 +6,7 @@ locals {
   name_unique_part = substr("${random_string.name_unique_first_letter.result}${random_string.name_unique.result}", 0, 4)
 
   names = {
-    # The crash alert splits on JobName_s, so the name carries the workload. Names are cut silently
+    # Failed runs are reported by job name, so the name carries the workload. Names are cut silently
     # at 32, so check with `terraform console` before renaming. `zap` stays: renaming replaces the job.
     container_app_job_zap     = substr("caj-${local.name_suffix}-zap", 0, 32)
     container_app_job_zapfull = substr("caj-${local.name_suffix}-zapfull", 0, 32)
