@@ -179,6 +179,9 @@ asserts a mock; test the behaviour.
   findings, almost none ever fixable. firefox-esr stays, though it carries
   CVEs of its own: ZAP's DOM XSS active rule (40026) and AJAX spider drive
   it, and it only recommends ffmpeg, for media playback it never does here.
+- **The image has no AWS CLI** (2026-12-27). ZAP's image installs `awscli`,
+  which caps `docutils` at 0.19 and so blocked the fix for CVE-2026-144963.
+  Nothing here runs it, so the Dockerfile uninstalls it and its dependencies.
 - **No build step.** Node runs the `.ts` files directly, so the image ships
   `src/` as written, with nothing compiled to diverge from what was tested.
   Revisit if a dependency needs syntax type stripping can't erase.
