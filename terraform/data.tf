@@ -8,16 +8,6 @@ data "azurerm_container_app_environment" "platform" {
   resource_group_name = var.platform_resource_group_name
 }
 
-data "azurerm_log_analytics_workspace" "platform" {
-  name                = var.platform_log_analytics_workspace_name
-  resource_group_name = var.platform_resource_group_name
-}
-
-data "azurerm_monitor_action_group" "platform" {
-  name                = var.platform_action_group_name
-  resource_group_name = var.platform_resource_group_name
-}
-
 # Created by github-repos along with the pipeline identity's grants on it.
 data "azurerm_resource_group" "this" {
   name = local.names.resource_group

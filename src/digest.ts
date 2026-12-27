@@ -3,8 +3,8 @@
  * only with runs of the same profile. Each app is compared with its own last
  * completed scan: an app that errored this run keeps its last findings as open.
  *
- * The digest never fails the run, so the workload-crashed alert keeps meaning
- * "the scanner is broken".
+ * The digest never fails the run, so a failed run keeps meaning "the scanner
+ * is broken".
  */
 
 import { ACCEPTED, accepted, type Accepted } from "./accepted.ts";

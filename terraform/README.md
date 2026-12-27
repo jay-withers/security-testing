@@ -27,7 +27,6 @@ No modules.
 | [azurerm_container_app_job.scanner](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_job) | resource |
 | [azurerm_key_vault.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault) | resource |
 | [azurerm_management_lock.key_vault](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/management_lock) | resource |
-| [azurerm_monitor_scheduled_query_rules_alert_v2.findings](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_scheduled_query_rules_alert_v2) | resource |
 | [azurerm_role_assignment.deployer_reports_reader](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/role_assignment) | resource |
 | [azurerm_role_assignment.deployer_secrets_officer](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/role_assignment) | resource |
 | [azurerm_role_assignment.identity_reader](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/role_assignment) | resource |
@@ -41,8 +40,6 @@ No modules.
 | [random_string.name_unique_first_letter](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 | [azurerm_client_config.current](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/client_config) | data source |
 | [azurerm_container_app_environment.platform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/container_app_environment) | data source |
-| [azurerm_log_analytics_workspace.platform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/log_analytics_workspace) | data source |
-| [azurerm_monitor_action_group.platform](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/monitor_action_group) | data source |
 | [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/resource_group) | data source |
 | [azurerm_subscription.current](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/subscription) | data source |
 
@@ -56,14 +53,12 @@ No modules.
 | <a name="input_environment"></a> [environment](#input\_environment) | Deployment environment. Drives resource naming, and selects which shared platform environment this project deploys onto. | `string` | n/a | yes |
 | <a name="input_passive_scan_cron_expression"></a> [passive\_scan\_cron\_expression](#input\_passive\_scan\_cron\_expression) | When the passive scan of every app runs, in **UTC** — Container Apps jobs have no timezone setting. Each run ends by emailing the digest. The default is 06:00 UTC every Monday, so the digest is waiting at the start of the week under both GMT and BST. | `string` | `"0 6 * * 1"` | no |
 | <a name="input_passive_scan_timeout_seconds"></a> [passive\_scan\_timeout\_seconds](#input\_passive\_scan\_timeout\_seconds) | Upper bound on one whole passive run, across every target. | `number` | `7200` | no |
-| <a name="input_platform_action_group_name"></a> [platform\_action\_group\_name](#input\_platform\_action\_group\_name) | Name of the shared action group the findings alert notifies. | `string` | `"mag-platform-dev"` | no |
 | <a name="input_platform_environment_name"></a> [platform\_environment\_name](#input\_platform\_environment\_name) | Name of the shared Container Apps environment the scanner job runs on. | `string` | `"cae-platform-dev"` | no |
-| <a name="input_platform_log_analytics_workspace_name"></a> [platform\_log\_analytics\_workspace\_name](#input\_platform\_log\_analytics\_workspace\_name) | Name of the shared Log Analytics workspace the environment logs to. The findings alert queries it. | `string` | `"log-platform-dev"` | no |
-| <a name="input_platform_resource_group_name"></a> [platform\_resource\_group\_name](#input\_platform\_resource\_group\_name) | Resource group holding the shared Container Apps environment, Log Analytics workspace and action group. | `string` | `"rg-platform-dev"` | no |
+| <a name="input_platform_resource_group_name"></a> [platform\_resource\_group\_name](#input\_platform\_resource\_group\_name) | Resource group holding the shared Container Apps environment. | `string` | `"rg-platform-dev"` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Short name for this project, used in every resource name (locals.naming.tf). | `string` | `"sectest"` | no |
 | <a name="input_report_reader_object_ids"></a> [report\_reader\_object\_ids](#input\_report\_reader\_object\_ids) | Extra Entra object IDs granted Storage Blob Data Reader on the reports container. `administrator_object_id` is always included, so this is only for a second person or a second machine. | `list(string)` | `[]` | no |
 | <a name="input_report_retention_days"></a> [report\_retention\_days](#input\_report\_retention\_days) | Days scan reports are kept before the lifecycle policy deletes them. | `number` | `90` | no |
-| <a name="input_scan_fail_on"></a> [scan\_fail\_on](#input\_scan\_fail\_on) | Lowest ZAP alert risk that raises the findings alert: `Low`, `Medium` or `High`. Findings never fail the job itself — see main.alerts.tf. | `string` | `"High"` | no |
+| <a name="input_scan_fail_on"></a> [scan\_fail\_on](#input\_scan\_fail\_on) | Lowest ZAP alert risk that marks a scan `over_threshold` in its `scan_finished` log line: `Low`, `Medium` or `High`. Findings never fail the job itself. | `string` | `"High"` | no |
 | <a name="input_static_targets"></a> [static\_targets](#input\_static\_targets) | Apps hosted outside the subscriptions, so discovery can't find them: name => hostname, each scanned over https. | `map(string)` | `{}` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags merged over the defaults in locals.tf. | `map(string)` | `{}` | no |
 | <a name="input_target_subscription_ids"></a> [target\_subscription\_ids](#input\_target\_subscription\_ids) | Subscription IDs to discover container apps in. The scanner's identity gets Reader on each. Empty means the subscription this is applied into. | `list(string)` | `[]` | no |

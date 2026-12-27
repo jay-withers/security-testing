@@ -3,7 +3,7 @@
  * and the apps hosted elsewhere that STATIC_TARGETS names (`name=hostname,...`).
  *
  * Exit status is 0 whenever every scan ran, even if it found something: a
- * non-zero exit trips the platform's workload-crashed alert. Findings are
+ * non-zero exit is reported as a failed run. Findings are
  * reported as `scan_finished` lines with `over_threshold: true` instead.
  *
  * summary.json keeps the old Python scanner's snake_case keys, because the
@@ -21,7 +21,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// So the platform's app-error alert can exclude the scan rather than fire on it.
+// So scanner traffic can be told apart in the apps' HTTP logs.
 export const USER_AGENT =
   "sectest-dast-scanner (OWASP ZAP; +https://github.com/jay-withers/security-testing)";
 

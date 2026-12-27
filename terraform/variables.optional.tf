@@ -25,7 +25,7 @@ variable "report_reader_object_ids" {
 # Defaults match jay-withers/azure-container-apps' own; `make outputs` there confirms.
 
 variable "platform_resource_group_name" {
-  description = "Resource group holding the shared Container Apps environment, Log Analytics workspace and action group."
+  description = "Resource group holding the shared Container Apps environment."
   type        = string
   default     = "rg-platform-dev"
 }
@@ -34,18 +34,6 @@ variable "platform_environment_name" {
   description = "Name of the shared Container Apps environment the scanner job runs on."
   type        = string
   default     = "cae-platform-dev"
-}
-
-variable "platform_log_analytics_workspace_name" {
-  description = "Name of the shared Log Analytics workspace the environment logs to. The findings alert queries it."
-  type        = string
-  default     = "log-platform-dev"
-}
-
-variable "platform_action_group_name" {
-  description = "Name of the shared action group the findings alert notifies."
-  type        = string
-  default     = "mag-platform-dev"
 }
 
 variable "target_subscription_ids" {
@@ -111,7 +99,7 @@ variable "active_scan_timeout_seconds" {
 }
 
 variable "scan_fail_on" {
-  description = "Lowest ZAP alert risk that raises the findings alert: `Low`, `Medium` or `High`. Findings never fail the job itself — see main.alerts.tf."
+  description = "Lowest ZAP alert risk that marks a scan `over_threshold` in its `scan_finished` log line: `Low`, `Medium` or `High`. Findings never fail the job itself."
   type        = string
   default     = "High"
 

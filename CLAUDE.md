@@ -39,7 +39,7 @@ syntax (`erasableSyntaxOnly` enforces it) and import the `.ts` file.
   and app (or `*`), each with a reason pointing at where the decision is
   written. The digest sets them aside as it reads every run, so they are
   never open, new or resolved, and lists them under "Accepted" instead.
-  Only the digest reads it; the `over_threshold` alert counts every finding.
+  Only the digest reads it; `over_threshold` counts every finding.
   Removing an entry makes its findings read as new again.
 - `src/scan.ts`: the whole scanner. Pure functions (`selectTargets`,
   `buildCommand`, `countRisks`, `exceedsThreshold`) that `tests/scan.test.ts`
@@ -71,27 +71,26 @@ syntax (`erasableSyntaxOnly` enforces it) and import the `.ts` file.
 
 ## Contract with the shared platform
 
-- The environment, workspace and action group are resolved **by name** in
-  `terraform/data.tf` (`rg-platform-dev`, `cae-platform-dev`,
-  `log-platform-dev`, `mag-platform-dev`). The resource group is
+- The environment is resolved **by name** in `terraform/data.tf`
+  (`cae-platform-dev` in `rg-platform-dev`). The resource group is
   github-repos' (`create_resource_groups`), read here by data source; it sits
   in the environment's region, because a job must.
 - Job names come from `local.names` in `terraform/locals.naming.tf`:
   `container_app_job_zap` (`caj-<project>-<env>-zap`, passive) and
   `container_app_job_zapfull` (`…-zapfull`, active). The jobs are
   `for_each` over `local.scan_profiles`, and a `moved` block keeps the
-  original single job as `["passive"]`. Names carry the workload because the
-  platform's workload-crashed alert
-  splits on `JobName_s`.
-- **Exit codes:** the job exits non-zero only when a scan *failed*, which the
-  platform alert catches. Findings exit 0 and are logged as `scan_finished`
-  JSON with `over_threshold`, which `terraform/main.alerts.tf` alerts on for
-  passive runs only (active findings arrive by email). Don't make findings fail
-  the job.
+  original single job as `["passive"]`. Names carry the workload because failed
+  runs are reported by job name (`JobName_s`).
+- **Exit codes:** the job exits non-zero only when a scan *failed*, which
+  observability reports as a failed run, read by the daily estate check.
+  Findings exit 0 and are logged as `scan_finished` JSON with
+  `over_threshold`, and the digest email reports them. Don't make findings
+  fail the job. There is no alert here: the findings alert was removed in
+  favour of the daily estate check.
 - Every log line carries `source` (`LOG_SOURCE`, set from `local.log_source`).
-  The findings alert filters on it, so keep the two in step.
-- Every scan request sends `USER_AGENT` from `scan.ts`, so the platform's
-  app-error rule can exclude scanner traffic.
+  It tells the scanner's lines apart from other tenants'.
+- Every scan request sends `USER_AGENT` from `scan.ts`, so scanner traffic can
+  be told apart in the apps' HTTP logs.
 - The shared workspace has a 0.15 GB/day cap for all tenants. Don't add
   diagnostic settings that ship to it (hence the `CKV2_AZURE_21` skip), and
   remember that scan requests themselves land in `ContainerAppHTTPLogs`.
@@ -105,7 +104,7 @@ is the only thing that sets the scanner image, always on both jobs, and it rejec
 (`latest`/`main`). Any apply that creates or replaces the job (the first
 apply, or a ForceNew change like switching a job between scheduled and manual;
 a new cron expression updates in place) must be followed by `make deploy`,
-or the job silently runs the placeholder, which exits 0, so no alert fires. `cd-tag` publishes
+or the job silently runs the placeholder, which exits 0, so nothing reports a failure. `cd-tag` publishes
 `ghcr.io/jay-withers/security-testing/sectest:{vX.Y.Z,<sha>}` via
 `cd-publish.yml` when `src/`, `Dockerfile`, `.dockerignore`, `package.json` or
 `package-lock.json` changed since the previous release. Keep that path list in step with
@@ -170,7 +169,7 @@ asserts a mock; test the behaviour.
   (exit 1, with a traceback). `readConfig` turns a missing
   `TARGET_SUBSCRIPTION_IDS` or `REPORT_CONTAINER_URL`, or a bad
   `SCAN_SPIDER_MINUTES` or `SCAN_TARGET_TIMEOUT`, into `config_error` and
-  exit 2. Either fails the job, so the workload-crashed alert fires as it did.
+  exit 2. Either fails the job, which observability reports as a failed run.
   `SCAN_TARGET_TIMEOUT` is capped at 2147483 seconds, because Node's
   `setTimeout` clamps anything longer to 1ms and would time every scan out at
   once.
