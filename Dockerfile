@@ -22,6 +22,7 @@ ENV PYTHONUNBUFFERED=1 \
     NODE_ENV=production
 
 # Trivy fails the build on fixable HIGH/CRITICAL findings, which the ZAP image ships between releases, so:
+# - remove awscli, which nothing here runs, and what only it needs: it holds docutils and rsa at old versions.
 # - apt-get upgrade and upgrade every pip package, then remove pip (it vendors stale certifi/urllib3).
 # - remove /zap/webswing (an in-browser GUI with its own Jetty) and the C toolchain and ffmpeg libs.
 # - tini as PID 1: Node doesn't reap the orphaned ZAP JVM, so it would stay a zombie and stall every scan.
@@ -35,6 +36,8 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tini libatomic1 \
     && rm -rf /zap/webswing \
+    && python3 -m pip uninstall -y --break-system-packages \
+         awscli colorama docutils jmespath pyasn1 python-dateutil rsa \
     && site="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
     && python3 -m pip list --path "$site" --format=freeze --exclude pip \
          > /tmp/system-python.txt \
