@@ -1,8 +1,8 @@
 name: cd-terraform
 
-# Plans dev on merge and applies only when run by hand; a plan with changes opens a
-# `terraform-pending` issue. A role assignment outside rg-sectest-dev fails with
-# AuthorizationFailed: apply it locally with `make apply ENV=dev`, then re-run this.
+# Applies dev on merge, unless the plan deletes or replaces anything: that opens a
+# `terraform-pending` issue and waits for a run by hand. A role assignment outside rg-sectest-dev fails with
+# AuthorizationFailed: apply it locally with `make apply ENV=dev`, then start a new run.
 on:
   push:
     branches: [main]
@@ -25,3 +25,4 @@ jobs:
     with:
       environment: dev
       apply: ${{ github.event_name == 'workflow_dispatch' }}
+      apply-on-merge: true
