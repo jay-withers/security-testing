@@ -192,7 +192,10 @@ Terraform never sets the real image. It creates both jobs on a placeholder
 image, on both jobs at once. Everything else in the jobs, including the target
 subscriptions, the threshold and the schedules, is still Terraform's.
 
-**Releases deploy themselves.** When a merge publishes a new image,
+**Releases deploy themselves**, except one with a major dependency update, or
+while Terraform is waiting to be applied or failed: those open a
+`deploy-pending` issue and wait for `cd-publish` to be run with the tag. When a
+merge publishes a new image,
 `cd-publish`'s `deploy` job runs this same `make deploy IMAGE_TAG=<release>`
 against dev, through the shared `container-apps-deploy.yml` (OIDC in the `dev`
 GitHub environment). To redeploy an existing tag — after a failed deploy, or an
@@ -230,9 +233,10 @@ SHA.
 - **cd-tag** tags a release on every merge to `main` and calls **cd-publish**,
   which publishes `ghcr.io/jay-withers/security-testing/sectest` and deploys
   it, as above.
-- **cd-terraform** plans dev on merges touching Terraform and opens a
-  `terraform-pending` issue; **Actions → cd-terraform → Run workflow**
-  applies it. Its identity holds Contributor and conditioned RBAC
+- **cd-terraform** applies dev on merges touching Terraform, before the release
+  deploys. A plan that deletes or replaces anything opens a
+  `terraform-pending` issue instead, and **Actions → cd-terraform → Run
+  workflow** applies it. Its identity holds Contributor and conditioned RBAC
   Administrator on `rg-sectest-dev` only, so a role assignment anywhere else
   (the Reader grants on target subscriptions) fails there and needs a local
   `make apply`.
