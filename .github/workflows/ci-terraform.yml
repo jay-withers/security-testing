@@ -27,6 +27,7 @@ jobs:
     uses: jay-withers/workflows/.github/workflows/terraform-deploy.yml@d35a9bf19743a722fe716475c3eded689e502e41 # v1.51.2
     with:
       environment: dev
+    secrets: inherit
 
   # Required check: the shared workflow's gate covers only what runs inside it.
   # Skipped counts as success, so a PR touching no Terraform passes.

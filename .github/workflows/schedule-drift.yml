@@ -19,3 +19,4 @@ jobs:
     with:
       environment: dev
       drift: true
+    secrets: inherit
