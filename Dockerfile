@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # node-app's Node is copied out below, as the base has to be ZAP's. Both are Debian bookworm.
-FROM ghcr.io/jay-withers/dev-containers/node-app:v0.25.145@sha256:d5148d36d951f88e7c59eaf4468ba822a8c5d9edaf6051e61f78e1a35d5308ef AS node
+FROM ghcr.io/jay-withers/dev-containers/node-app:v0.25.147@sha256:baf410db35c4d015a28f4fff893cfdba0d34946dccee5d9621bf9ca37cd336ef AS node
 
-FROM ghcr.io/jay-withers/dev-containers/node-app-builder:v0.25.145@sha256:aa35dcc151a135171b0b88450aaeee0d9bd0097484c9bcde518ce53471d2152d AS builder
+FROM ghcr.io/jay-withers/dev-containers/node-app-builder:v0.25.147@sha256:e927c89d7489efbf5743d057852947374ef0b4c87bfea716d1b15d6d8e06d322 AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
