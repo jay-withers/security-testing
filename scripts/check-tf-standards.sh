@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Each block type lives in a file named for it (or a topic variant such as outputs.network.tf).
-# Replaces TFLint's terraform_standard_module_structure, which hardcodes the exact filenames.
+# Like tflint's terraform_standard_module_structure, but allows topic-scoped
+# files (outputs.network.tf) and covers locals, data and versions too.
 set -euo pipefail
 
 violations=0
